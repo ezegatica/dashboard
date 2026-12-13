@@ -89,23 +89,23 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
     const envs: EnvFormRow[] =
       app.environments && app.environments.length > 0
         ? app.environments.map(e => ({
-            name: e.name,
-            redirectUrl: e.redirectUrl,
-            appUrl: e.appUrl,
-            loginUrl: (e as { loginUrl?: string | null }).loginUrl || '',
-            isDefault: e.isDefault,
-            whitelistOnly: Boolean((e as { whitelistOnly?: boolean }).whitelistOnly),
-          }))
+          name: e.name,
+          redirectUrl: e.redirectUrl,
+          appUrl: e.appUrl,
+          loginUrl: (e as { loginUrl?: string | null }).loginUrl || '',
+          isDefault: e.isDefault,
+          whitelistOnly: Boolean((e as { whitelistOnly?: boolean }).whitelistOnly),
+        }))
         : [
-            {
-              name: 'production',
-              redirectUrl: app.redirectUrl,
-              appUrl: app.appUrl || '',
-              loginUrl: (app as { loginUrl?: string | null }).loginUrl || '',
-              isDefault: true,
-              whitelistOnly: false,
-            },
-          ];
+          {
+            name: 'production',
+            redirectUrl: app.redirectUrl,
+            appUrl: app.appUrl || '',
+            loginUrl: (app as { loginUrl?: string | null }).loginUrl || '',
+            isDefault: true,
+            whitelistOnly: false,
+          },
+        ];
     setForm({
       id: app.id,
       title: app.title,
@@ -420,18 +420,17 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
                 <td className="whitespace-nowrap px-3 py-4 text-sm">
                   <div className="flex items-center gap-1.5">
                     <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
-                        app.adminOnly
-                          ? 'bg-amber-100 text-amber-800'
-                          : app.whitelistOnly
-                            ? 'bg-purple-100 text-purple-800'
-                            : 'bg-blue-100 text-blue-800'
-                      }`}
+                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${app.adminOnly
+                        ? 'bg-amber-100 text-amber-800'
+                        : app.whitelistOnly
+                          ? 'bg-purple-100 text-purple-800'
+                          : 'bg-blue-100 text-blue-800'
+                        }`}
                     >
                       {app.adminOnly
                         ? 'Solo Admins'
                         : app.whitelistOnly
-                          ? 'Beta (Whitelist)'
+                          ? 'Whitelist'
                           : 'Pública'}
                     </span>
                     {!app.isActive && (
@@ -672,11 +671,10 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
                                     key={g.id}
                                     type="button"
                                     onClick={() => toggleModalEnvGroup(envKey, g.id)}
-                                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium border transition ${
-                                      checked
-                                        ? 'border-purple-600 bg-purple-700 text-white'
-                                        : 'border-purple-200 bg-white text-purple-900 hover:bg-purple-100'
-                                    }`}
+                                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium border transition ${checked
+                                      ? 'border-purple-600 bg-purple-700 text-white'
+                                      : 'border-purple-200 bg-white text-purple-900 hover:bg-purple-100'
+                                      }`}
                                   >
                                     {checked ? '✓ ' : '+ '}
                                     {g.name} ({g.memberCount})
@@ -763,7 +761,7 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
                     }
                     className="rounded border-gray-300 text-purple-700"
                   />
-                  Beta (Whitelist)
+                  Whitelist
                 </label>
                 <label className="flex items-center gap-2 text-sm text-gray-700">
                   <input
@@ -815,11 +813,10 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
                             key={g.id}
                             type="button"
                             onClick={() => toggleModalAppGroup(g.id)}
-                            className={`rounded-full px-2.5 py-1 text-xs font-medium border transition ${
-                              checked
-                                ? 'border-purple-600 bg-purple-700 text-white'
-                                : 'border-purple-200 bg-white text-purple-900 hover:bg-purple-100'
-                            }`}
+                            className={`rounded-full px-2.5 py-1 text-xs font-medium border transition ${checked
+                              ? 'border-purple-600 bg-purple-700 text-white'
+                              : 'border-purple-200 bg-white text-purple-900 hover:bg-purple-100'
+                              }`}
                           >
                             {checked ? '✓ ' : '+ '}
                             {g.name} ({g.memberCount})
@@ -938,11 +935,10 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
                     return (
                       <label
                         key={group.id}
-                        className={`flex cursor-pointer items-center justify-between rounded-md border px-2.5 py-2 text-xs transition ${
-                          checked
-                            ? 'border-purple-300 bg-purple-50 text-purple-900'
-                            : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-                        }`}
+                        className={`flex cursor-pointer items-center justify-between rounded-md border px-2.5 py-2 text-xs transition ${checked
+                          ? 'border-purple-300 bg-purple-50 text-purple-900'
+                          : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                          }`}
                       >
                         <span className="flex items-center gap-2 font-medium">
                           <input
