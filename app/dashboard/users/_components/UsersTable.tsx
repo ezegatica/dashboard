@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { GatiAdminUser } from '@gati/auth';
 import { useRouter } from 'next/navigation';
 import {
@@ -21,12 +21,46 @@ export default function UsersTable({
   currentUserId: string;
 }) {
   const router = useRouter();
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [selectedUser, setSelectedUser] = useState<GatiAdminUser | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmRole, setConfirmRole] = useState(false);
   const [confirmDisable, setConfirmDisable] = useState(false);
   const [confirmDeleteEmail, setConfirmDeleteEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      item =>
+        item.email.toLowerCase().includes(q) ||
+        (item.displayName && item.displayName.toLowerCase().includes(q)) ||
+        item.role.toLowerCase().includes(q) ||
+        item.loginMethod.toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q)
+    );
+  }, [items, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, pageSize]);
+
+  useEffect(() => {
+    if (page > totalPages) {
+      setPage(totalPages);
+    }
+  }, [page, totalPages]);
+
+  const startIndex = (safePage - 1) * pageSize;
+  const paginatedItems = filteredItems.slice(startIndex, startIndex + pageSize);
+  const showingFrom = filteredItems.length === 0 ? 0 : startIndex + 1;
+  const showingTo = Math.min(startIndex + pageSize, filteredItems.length);
 
   function openManage(user: GatiAdminUser) {
     setSelectedUser(user);
@@ -59,18 +93,64 @@ export default function UsersTable({
 
   return (
     <div className="px-4 sm:px-6 lg:px-8 mt-6 max-w-7xl mx-auto">
-      <div className="sm:flex sm:items-center">
+      <div className="sm:flex sm:items-center sm:justify-between gap-4">
         <div className="sm:flex-auto">
-          <h1 className="text-lg font-semibold leading-6 text-gray-900">
-            Usuarios SSO
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-lg font-semibold leading-6 text-gray-900">
+              Usuarios SSO
+            </h1>
+            <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-800 ring-1 ring-inset ring-gray-200">
+              {items.length} {items.length === 1 ? 'usuario' : 'usuarios'}
+            </span>
+          </div>
           <p className="mt-1 text-sm text-gray-600">
             Administración de roles, verificación de correo, 2FA, passkeys, estado de cuenta y sesiones activas.
           </p>
         </div>
       </div>
 
-      <div className="mt-6 overflow-hidden rounded-lg bg-white shadow ring-1 ring-black/5">
+      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-sm">
+          <input
+            type="text"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Buscar por email, nombre, rol o método..."
+            className="block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-sm text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-gray-900"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Limpiar búsqueda"
+              className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-gray-400 hover:text-gray-700"
+            >
+              ×
+            </button>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-3 sm:justify-end text-xs text-gray-600">
+          <span>
+            {search.trim()
+              ? `${filteredItems.length} de ${items.length} coincidencia${filteredItems.length === 1 ? '' : 's'}`
+              : `Mostrando ${showingFrom}–${showingTo} de ${filteredItems.length}`}
+          </span>
+          <label className="flex items-center gap-1.5">
+            <span>Por página:</span>
+            <select
+              value={pageSize}
+              onChange={e => setPageSize(Number(e.target.value))}
+              className="rounded-md border-0 py-1 pl-2 pr-7 text-xs text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-gray-900"
+            >
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div className="mt-4 overflow-hidden rounded-lg bg-white shadow ring-1 ring-black/5">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
@@ -96,7 +176,19 @@ export default function UsersTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 bg-white">
-              {items.map(item => {
+              {paginatedItems.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="py-10 text-center text-sm text-gray-500"
+                  >
+                    {search.trim()
+                      ? `No se encontraron usuarios que coincidan con "${search.trim()}".`
+                      : 'No hay usuarios registrados.'}
+                  </td>
+                </tr>
+              ) : (
+                paginatedItems.map(item => {
                 const isMe = item.id === currentUserId;
                 return (
                   <tr key={item.id} className={item.isDisabled ? 'bg-red-50/40' : undefined}>
@@ -188,10 +280,43 @@ export default function UsersTable({
                     </td>
                   </tr>
                 );
-              })}
+              })
+              )}
             </tbody>
           </table>
         </div>
+
+        {filteredItems.length > 0 && (
+          <div className="flex items-center justify-between border-t border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-600">
+            <div>
+              Mostrando <span className="font-medium text-gray-900">{showingFrom}</span>–
+              <span className="font-medium text-gray-900">{showingTo}</span> de{' '}
+              <span className="font-medium text-gray-900">{filteredItems.length}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                className="rounded-md bg-white px-2.5 py-1.5 font-semibold text-gray-900 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Anterior
+              </button>
+              <span className="px-1 text-gray-700">
+                Página <span className="font-medium text-gray-900">{safePage}</span> de{' '}
+                <span className="font-medium text-gray-900">{totalPages}</span>
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                className="rounded-md bg-white px-2.5 py-1.5 font-semibold text-gray-900 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Siguiente
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {selectedUser && (
