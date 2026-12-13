@@ -539,8 +539,11 @@ const TOOLS: McpToolDef[] = [
     name: 'urls_list',
     description: 'List all shortened URLs.',
     inputSchema: { type: 'object', properties: {} },
-    handler: async () => {
-      const res = await fetch(`${getShortenerURL()}/api/url`, { cache: 'no-store' });
+    handler: async (_args, token) => {
+      const res = await fetch(`${getShortenerURL()}/api/url`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
       if (!res.ok) throw new Error(`Failed to list URLs (${res.status})`);
       return res.json();
     },
