@@ -5,7 +5,7 @@ export default createGatiMiddleware({
 	...gatiAuthConfig,
 	protectedPaths: ['/dashboard'],
 	apiPaths: ['/api'],
-	publicPaths: ['/api/auth', '/api/public'],
+	publicPaths: ['/api/auth', '/api/public', '/api/mcp', '/.well-known'],
 });
 
 export const config = {

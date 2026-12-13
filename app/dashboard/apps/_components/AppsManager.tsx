@@ -2,7 +2,7 @@
 
 import React, { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import type { GatiApp, GatiWhitelistEntry } from '@gati/auth';
+import type { GatiApp, GatiWhitelistEntry, UpsertAppInput } from '@gati/auth';
 import {
   addWhitelistAction,
   deleteAppAction,
@@ -35,7 +35,7 @@ const EMPTY_FORM = {
   whitelistOnly: false,
   isActive: true,
   environments: [
-    { name: 'production', redirectUrl: '', appUrl: '', isDefault: true, whitelistOnly: false },
+    { name: 'production', redirectUrl: '', appUrl: '', loginUrl: '', isDefault: true, whitelistOnly: false },
   ],
 };
 
@@ -43,6 +43,7 @@ type EnvFormRow = {
   name: string;
   redirectUrl: string;
   appUrl: string;
+  loginUrl: string;
   isDefault: boolean;
   whitelistOnly: boolean;
 };
@@ -54,6 +55,11 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Modal inline groups state
+  const [modalGroupsLoading, setModalGroupsLoading] = useState(false);
+  const [appGroupIds, setAppGroupIds] = useState<string[]>([]);
+  const [envGroupIds, setEnvGroupIds] = useState<Record<string, string[]>>({});
+
   // Whitelist modal state
   const [whitelistApp, setWhitelistApp] = useState<GatiApp | null>(null);
   const [whitelistEnv, setWhitelistEnv] = useState<string>('*');
@@ -63,19 +69,30 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
   const [whitelistInput, setWhitelistInput] = useState('');
   const [whitelistLoading, setWhitelistLoading] = useState(false);
 
-  function openCreate() {
+  async function openCreate() {
     setForm(EMPTY_FORM);
+    setAppGroupIds([]);
+    setEnvGroupIds({});
     setError(null);
     setModalMode('create');
+    setModalGroupsLoading(true);
+    try {
+      setAllGroups(await listAllGroupsAction());
+    } catch {
+      // ignore if groups fail to preload
+    } finally {
+      setModalGroupsLoading(false);
+    }
   }
 
-  function openEdit(app: GatiApp) {
+  async function openEdit(app: GatiApp) {
     const envs: EnvFormRow[] =
       app.environments && app.environments.length > 0
         ? app.environments.map(e => ({
             name: e.name,
             redirectUrl: e.redirectUrl,
             appUrl: e.appUrl,
+            loginUrl: (e as { loginUrl?: string | null }).loginUrl || '',
             isDefault: e.isDefault,
             whitelistOnly: Boolean((e as { whitelistOnly?: boolean }).whitelistOnly),
           }))
@@ -84,6 +101,7 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
               name: 'production',
               redirectUrl: app.redirectUrl,
               appUrl: app.appUrl || '',
+              loginUrl: (app as { loginUrl?: string | null }).loginUrl || '',
               isDefault: true,
               whitelistOnly: false,
             },
@@ -101,8 +119,51 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
       isActive: app.isActive,
       environments: envs,
     });
+    setAppGroupIds([]);
+    setEnvGroupIds({});
     setError(null);
     setModalMode('edit');
+    setModalGroupsLoading(true);
+    try {
+      const [groups, assignments] = await Promise.all([
+        listAllGroupsAction(),
+        listAppGroupsAction(app.id),
+      ]);
+      setAllGroups(groups);
+      const nextAppGroups: string[] = [];
+      const nextEnvGroups: Record<string, string[]> = {};
+      for (const a of assignments) {
+        if (a.envName === '*') {
+          nextAppGroups.push(a.id);
+        } else {
+          nextEnvGroups[a.envName] = [...(nextEnvGroups[a.envName] || []), a.id];
+        }
+      }
+      setAppGroupIds(nextAppGroups);
+      setEnvGroupIds(nextEnvGroups);
+    } catch {
+      // ignore preload errors
+    } finally {
+      setModalGroupsLoading(false);
+    }
+  }
+
+  function toggleModalAppGroup(groupId: string) {
+    setAppGroupIds(prev =>
+      prev.includes(groupId) ? prev.filter(id => id !== groupId) : [...prev, groupId]
+    );
+  }
+
+  function toggleModalEnvGroup(envName: string, groupId: string) {
+    const key = envName.trim().toLowerCase();
+    if (!key) return;
+    setEnvGroupIds(prev => {
+      const current = prev[key] || [];
+      const next = current.includes(groupId)
+        ? current.filter(id => id !== groupId)
+        : [...current, groupId];
+      return { ...prev, [key]: next };
+    });
   }
 
   async function loadWhitelistScope(appId: string, envScope: string) {
@@ -216,19 +277,24 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
         name: e.name.trim().toLowerCase(),
         redirectUrl: e.redirectUrl.trim(),
         appUrl: e.appUrl.trim() || undefined,
+        loginUrl: e.loginUrl.trim() || undefined,
         isDefault: e.isDefault,
+        whitelistOnly: Boolean(e.whitelistOnly),
       }))
       .filter(e => e.name && e.redirectUrl);
 
     const defaultEnv = cleanedEnvs.find(e => e.isDefault) || cleanedEnvs[0];
     const primaryRedirect = defaultEnv?.redirectUrl || form.redirectUrl.trim();
     const primaryAppUrl = defaultEnv?.appUrl || form.appUrl.trim() || undefined;
+    const primaryLoginUrl = defaultEnv?.loginUrl || undefined;
 
     try {
+      const targetAppId = form.id.trim().toLowerCase();
       await saveAppAction(modalMode, {
-        id: form.id.trim().toLowerCase(),
+        id: targetAppId,
         title: form.title.trim(),
         appUrl: primaryAppUrl,
+        loginUrl: primaryLoginUrl,
         redirectUrl: primaryRedirect,
         allowedRedirectUrls:
           allowedRedirectUrls.length > 0 ? allowedRedirectUrls : [primaryRedirect],
@@ -237,8 +303,27 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
         adminOnly: form.adminOnly,
         whitelistOnly: form.whitelistOnly,
         isActive: form.isActive,
-        environments: cleanedEnvs.length > 0 ? cleanedEnvs : undefined,
-      });
+        environments:
+          cleanedEnvs.length > 0
+            ? (cleanedEnvs as UpsertAppInput['environments'])
+            : undefined,
+      } as UpsertAppInput & { id: string });
+
+      const groupSaves: Promise<unknown>[] = [];
+      if (form.whitelistOnly || modalMode === 'edit') {
+        groupSaves.push(setAppGroupsAction(targetAppId, appGroupIds, '*'));
+      }
+      for (const envItem of cleanedEnvs) {
+        if (envItem.whitelistOnly) {
+          groupSaves.push(
+            setAppGroupsAction(targetAppId, envGroupIds[envItem.name] || [], envItem.name)
+          );
+        }
+      }
+      if (groupSaves.length > 0) {
+        await Promise.all(groupSaves);
+      }
+
       setModalMode(null);
       router.refresh();
     } catch (err) {
@@ -291,9 +376,6 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
                 App
               </th>
               <th className="px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                Fondo
-              </th>
-              <th className="px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                 Redirect URL
               </th>
               <th className="px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
@@ -321,31 +403,17 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
                     </div>
                   </div>
                 </td>
-                <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-600">
-                  <div className="inline-flex items-center gap-2">
-                    <span
-                      className="h-4 w-4 rounded border border-gray-300"
-                      style={{ backgroundColor: app.backgroundColor }}
-                    />
-                    <span className="font-mono text-xs">{app.backgroundColor}</span>
-                  </div>
-                </td>
                 <td className="px-3 py-4 text-xs text-gray-500 max-w-xs">
                   <div className="truncate">{app.redirectUrl}</div>
                   {app.environments && app.environments.length > 0 && (
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {app.environments.map(e => (
-                        <span
-                          key={e.name}
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                            e.isDefault
-                              ? 'bg-gray-900 text-white'
-                              : 'bg-gray-100 text-gray-600'
-                          }`}
-                        >
-                          {e.name}
-                        </span>
-                      ))}
+                    <div className="mt-1">
+                      <span
+                        title={app.environments.map(e => e.name).join(', ')}
+                        className="inline-flex rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-700"
+                      >
+                        {app.environments.length}{' '}
+                        {app.environments.length === 1 ? 'ambiente' : 'ambientes'}
+                      </span>
                     </div>
                   )}
                 </td>
@@ -467,7 +535,7 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
                         ...form,
                         environments: [
                           ...form.environments,
-                          { name: '', redirectUrl: '', appUrl: '', isDefault: false, whitelistOnly: false },
+                          { name: '', redirectUrl: '', appUrl: '', loginUrl: '', isDefault: false, whitelistOnly: false },
                         ],
                       })
                     }
@@ -563,6 +631,62 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
                         }}
                         className="block w-full rounded border-gray-300 text-xs"
                       />
+                      <input
+                        type="url"
+                        placeholder="Login URL directo (opcional, ej. https://.../api/auth/login)"
+                        value={envItem.loginUrl}
+                        onChange={e => {
+                          const next = [...form.environments];
+                          next[idx] = { ...next[idx], loginUrl: e.target.value };
+                          setForm({ ...form, environments: next });
+                        }}
+                        className="block w-full rounded border-gray-300 text-xs"
+                      />
+                      {envItem.whitelistOnly && (
+                        <div className="rounded border border-purple-200 bg-purple-50/70 p-2 space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-semibold text-purple-900">
+                              Grupos permitidos en {envItem.name || 'este ambiente'}
+                            </span>
+                            <span className="text-[10px] text-purple-700">
+                              {(envGroupIds[envItem.name.trim().toLowerCase()] || []).length} sel.
+                            </span>
+                          </div>
+                          {modalGroupsLoading ? (
+                            <p className="text-[11px] text-purple-700">Cargando grupos...</p>
+                          ) : allGroups.length === 0 ? (
+                            <p className="text-[11px] text-purple-800">
+                              No hay grupos creados. Crealos en{' '}
+                              <a href="/dashboard/groups" className="underline font-semibold">
+                                Grupos
+                              </a>
+                              .
+                            </p>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {allGroups.map(g => {
+                                const envKey = envItem.name.trim().toLowerCase();
+                                const checked = (envGroupIds[envKey] || []).includes(g.id);
+                                return (
+                                  <button
+                                    key={g.id}
+                                    type="button"
+                                    onClick={() => toggleModalEnvGroup(envKey, g.id)}
+                                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium border transition ${
+                                      checked
+                                        ? 'border-purple-600 bg-purple-700 text-white'
+                                        : 'border-purple-200 bg-white text-purple-900 hover:bg-purple-100'
+                                    }`}
+                                  >
+                                    {checked ? '✓ ' : '+ '}
+                                    {g.name} ({g.memberCount})
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -615,7 +739,13 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
                   <input
                     type="checkbox"
                     checked={form.adminOnly}
-                    onChange={e => setForm({ ...form, adminOnly: e.target.checked })}
+                    onChange={e =>
+                      setForm({
+                        ...form,
+                        adminOnly: e.target.checked,
+                        whitelistOnly: e.target.checked ? false : form.whitelistOnly,
+                      })
+                    }
                     className="rounded border-gray-300 text-gray-900"
                   />
                   Solo Admins
@@ -624,7 +754,13 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
                   <input
                     type="checkbox"
                     checked={form.whitelistOnly}
-                    onChange={e => setForm({ ...form, whitelistOnly: e.target.checked })}
+                    onChange={e =>
+                      setForm({
+                        ...form,
+                        whitelistOnly: e.target.checked,
+                        adminOnly: e.target.checked ? false : form.adminOnly,
+                      })
+                    }
                     className="rounded border-gray-300 text-purple-700"
                   />
                   Beta (Whitelist)
@@ -639,6 +775,61 @@ export default function AppsManager({ apps }: { apps: GatiApp[] }) {
                   Activa
                 </label>
               </div>
+
+              {form.whitelistOnly && (
+                <div className="rounded-md border border-purple-200 bg-purple-50 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-purple-900">
+                      Grupos permitidos en toda la app ({appGroupIds.length} seleccionados)
+                    </span>
+                    {modalMode === 'edit' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const current = apps.find(a => a.id === form.id);
+                          setModalMode(null);
+                          if (current) void openWhitelist(current);
+                        }}
+                        className="text-[11px] font-semibold text-purple-800 underline hover:text-purple-950"
+                      >
+                        También agregar emails
+                      </button>
+                    )}
+                  </div>
+                  {modalGroupsLoading ? (
+                    <p className="text-xs text-purple-700">Cargando grupos...</p>
+                  ) : allGroups.length === 0 ? (
+                    <p className="text-xs text-purple-800">
+                      No hay grupos creados. Creá grupos en{' '}
+                      <a href="/dashboard/groups" className="underline font-semibold">
+                        Grupos
+                      </a>
+                      .
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {allGroups.map(g => {
+                        const checked = appGroupIds.includes(g.id);
+                        return (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => toggleModalAppGroup(g.id)}
+                            className={`rounded-full px-2.5 py-1 text-xs font-medium border transition ${
+                              checked
+                                ? 'border-purple-600 bg-purple-700 text-white'
+                                : 'border-purple-200 bg-white text-purple-900 hover:bg-purple-100'
+                            }`}
+                          >
+                            {checked ? '✓ ' : '+ '}
+                            {g.name} ({g.memberCount})
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 pt-2">
                 <button

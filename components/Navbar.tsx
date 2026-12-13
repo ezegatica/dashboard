@@ -6,7 +6,7 @@ import { Bars3Icon, XMarkIcon } from '@heroicons/react/24/outline';
 import Image from 'next/image';
 import Link from 'next/link';
 import Spinner from './Spinner';
-import { getAuthUIURL } from '@/lib/urls';
+import { getAuthUIURL, getAuthURL } from '@/lib/urls';
 
 function classNames(...classes: Array<string | boolean | undefined>) {
   return classes.filter(Boolean).join(' ');
@@ -24,9 +24,15 @@ export default function Navbar() {
   const logout = async () => {
     setLoading(true);
     try {
-      await fetch('/api/auth/logout', {
-        method: 'POST'
-      });
+      await Promise.allSettled([
+        fetch('/api/auth/logout', { method: 'POST' }),
+        fetch(`${getAuthURL().replace(/\/$/, '')}/api/auth/logout`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        }),
+      ]);
       router.push('/login');
       router.refresh();
     } catch (error) {
@@ -56,6 +62,11 @@ export default function Navbar() {
       name: 'Grupos',
       href: '/dashboard/groups',
       current: pathname?.startsWith('/dashboard/groups')
+    },
+    {
+      name: 'API Keys',
+      href: '/dashboard/api-keys',
+      current: pathname?.startsWith('/dashboard/api-keys')
     },
     {
       name: 'Ventas',
