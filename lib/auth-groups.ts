@@ -125,10 +125,12 @@ export async function listAppGroups(
   appId: string,
   envName?: string
 ): Promise<AppGroupAssignment[]> {
-  const path =
-    envName && envName !== '*'
-      ? `/api/apps/${encodeURIComponent(appId)}/environments/${encodeURIComponent(envName)}/groups`
-      : `/api/apps/${encodeURIComponent(appId)}/groups?env=*`;
+  let path = `/api/apps/${encodeURIComponent(appId)}/groups`;
+  if (envName === '*') {
+    path += '?env=*';
+  } else if (envName) {
+    path = `/api/apps/${encodeURIComponent(appId)}/environments/${encodeURIComponent(envName)}/groups`;
+  }
   const res = await ssoFetch<{ groups: AppGroupAssignment[] }>(accessToken, path);
   return res.groups;
 }

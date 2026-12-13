@@ -67,7 +67,7 @@ export async function listAllGroupsAction(): Promise<UserGroupSummary[]> {
 
 export async function listAppGroupsAction(
   appId: string,
-  envName = '*'
+  envName?: string
 ): Promise<AppGroupAssignment[]> {
   const session = await requireAdmin(gatiAuthConfig);
   return listAppGroups(session.accessToken, appId, envName);
