@@ -8,11 +8,7 @@ module.exports = {
   theme: {
     extend: {},
   },
-  variants: {
-    opacity: ({ after }) => after(['disabled'])
-  },
   plugins: [
     require('@tailwindcss/forms'),
-    require('@tailwindcss/aspect-ratio'),
   ],
 }
