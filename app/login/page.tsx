@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import { redirect } from 'next/navigation';
 import React, { type JSX } from 'react';
 import { KeyIcon } from '@heroicons/react/24/outline';
 
@@ -11,15 +12,25 @@ const ERROR_MESSAGES: Record<string, string> = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; error?: string }>;
+  searchParams: Promise<{ next?: string; error?: string; logged_out?: string }>;
 }): Promise<JSX.Element> {
   const params = await searchParams;
-  const loginHref = params.next
-    ? `/api/auth/login?next=${encodeURIComponent(params.next)}`
+  const safeNext =
+    params.next && params.next.startsWith('/') && !params.next.startsWith('//')
+      ? params.next
+      : null;
+  const loginHref = safeNext
+    ? `/api/auth/login?next=${encodeURIComponent(safeNext)}`
     : '/api/auth/login';
+
+  if (!params.error && params.logged_out !== '1') {
+    redirect(loginHref);
+  }
+
   const errorText = params.error
     ? ERROR_MESSAGES[params.error] || params.error
     : null;
+  const isLoggedOut = params.logged_out === '1' && !errorText;
 
   return (
     <div className="flex min-h-full flex-1 flex-col justify-center py-12 sm:px-6 lg:px-8 bg-green-950">
@@ -41,6 +52,12 @@ export default async function LoginPage({
           {errorText && (
             <div className="mb-5 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {errorText}
+            </div>
+          )}
+
+          {isLoggedOut && (
+            <div className="mb-5 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+              Sesión cerrada correctamente.
             </div>
           )}
 

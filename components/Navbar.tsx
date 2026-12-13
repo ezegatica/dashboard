@@ -33,7 +33,7 @@ export default function Navbar() {
           body: '{}',
         }),
       ]);
-      router.push('/login');
+      router.push('/login?logged_out=1');
       router.refresh();
     } catch (error) {
       console.log({ error });
