@@ -1,42 +1,49 @@
 {
   "name": "@gati/dashboard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "next lint",
     "postinstall": "prisma generate"
   },
   "dependencies": {
-    "@headlessui/react": "^2.2.0",
+    "@gati/auth": "^0.3.0",
+    "@headlessui/react": "^2.2.4",
     "@heroicons/react": "^2.2.0",
-    "@prisma/client": "^4.12.0",
-    "@tailwindcss/aspect-ratio": "^0.4.2",
-    "@types/node": "18.15.5",
-    "@types/react": "19.0.1",
-    "@types/react-dom": "19.0.1",
-    "@vercel/edge-config": "^0.2.1",
-    "cookie": "^0.7.0",
-    "eslint": "^8.57.1",
-    "eslint-config-next": "15.0.4",
-    "next": "^15.2.4",
-    "react": "19.0.0",
-    "react-dom": "19.0.0",
-    "typescript": "5.0.2"
+    "@prisma/client": "^6.9.0",
+    "@vercel/edge-config": "^1.4.0",
+    "next": "^15.3.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
   },
   "devDependencies": {
-    "@tailwindcss/forms": "^0.5.3",
-    "@types/cookie": "^0.5.1",
-    "autoprefixer": "^10.4.14",
-    "postcss": "^8.4.21",
-    "prettier": "2.8.6",
-    "prisma": "^4.12.0",
-    "tailwindcss": "^3.4.16"
+    "@tailwindcss/forms": "^0.5.10",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "autoprefixer": "^10.4.21",
+    "eslint": "^9.27.0",
+    "eslint-config-next": "15.3.3",
+    "postcss": "^8.5.35",
+    "prettier": "^3.5.3",
+    "prisma": "^6.9.0",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.8.3"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "prisma@6.12.0": true,
+    "@prisma/engines@6.12.0": true
   },
   "overrides": {
-    "@types/react": "19.0.1",
-    "@types/react-dom": "19.0.1"
+    "postcss": "$postcss",
+    "minimatch": "^11.0.13",
+    "glob": "^14.0.9"
   }
 }

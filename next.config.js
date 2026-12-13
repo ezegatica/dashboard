@@ -1,6 +1,11 @@
+const path = require('path');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  experimental: {},
+  turbopack: {
+    root: path.join(__dirname, '..'),
+  },
+  outputFileTracingRoot: path.join(__dirname, '..'),
   images: {
     remotePatterns: [
       {
