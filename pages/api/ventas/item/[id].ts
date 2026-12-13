@@ -1,11 +1,14 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import prisma from '@lib/prisma';
+import { pickItemFields, requireAdminPagesApi } from '../../../../lib/pages-auth';
 import { revalidatePath } from '../../../../lib/cache';
 
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
+  if (!(await requireAdminPagesApi(req, res))) return;
+
   const query = req.query;
   if (!query.id) {
     return res
@@ -29,13 +32,12 @@ export default async function handler(
     return res.status(200).json(item);
   }
   if (req.method === 'PUT' || req.method === 'PATCH') {
+    const data = pickItemFields((req.body || {}) as Record<string, unknown>, true);
     const item = await prisma.item.update({
       where: {
         id
       },
-      data: {
-        ...req.body
-      }
+      data
     });
     await revalidatePath(item.slug);
     return res.status(200).json(item);

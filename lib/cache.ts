@@ -1,7 +1,10 @@
 'use server';
 import { get } from '@vercel/edge-config';
+import { requireAdmin } from '@gati/auth/nextjs';
+import { gatiAuthConfig } from './auth';
 
 export const revalidateRoot = async () => {
+  await requireAdmin(gatiAuthConfig);
   const secret = await get('secret');
   const url = getVentasURL();
   console.info(`Revalidating root in ${url}`);
@@ -36,6 +39,7 @@ export const revalidateRoot = async () => {
 };
 
 export const revalidatePath = async (path: string) => {
+  await requireAdmin(gatiAuthConfig);
   const secret = await get('secret');
 
   console.log({ secret });
@@ -77,6 +81,7 @@ export const revalidatePath = async (path: string) => {
 };
 
 export async function revalidateAll() {
+  await requireAdmin(gatiAuthConfig);
   const secret = await get('secret');
   const url = getVentasURL();
   console.info(`Revalidating <ALL> in ${url}`);

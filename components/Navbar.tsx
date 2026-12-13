@@ -1,14 +1,14 @@
 'use client';
 import { usePathname, useRouter } from 'next/navigation';
-
 import React from 'react';
 import { Disclosure } from '@headlessui/react';
 import { Bars3Icon, XMarkIcon } from '@heroicons/react/24/outline';
 import Image from 'next/image';
 import Link from 'next/link';
 import Spinner from './Spinner';
+import { getAuthUIURL, getAuthURL } from '@/lib/urls';
 
-function classNames(...classes: any[]) {
+function classNames(...classes: Array<string | boolean | undefined>) {
   return classes.filter(Boolean).join(' ');
 }
 
@@ -17,13 +17,24 @@ export default function Navbar() {
   const router = useRouter();
   const [loading, setLoading] = React.useState<boolean>(false);
 
+  const accountUrl = `${getAuthUIURL().replace(/\/$/, '')}/account?app=${encodeURIComponent(
+    process.env.NEXT_PUBLIC_SSO_APP_NAME || 'dashboard'
+  )}`;
+
   const logout = async () => {
     setLoading(true);
     try {
-      await fetch('/api/public/auth/logout', {
-        method: 'POST'
-      });
+      await Promise.allSettled([
+        fetch('/api/auth/logout', { method: 'POST' }),
+        fetch(`${getAuthURL().replace(/\/$/, '')}/api/auth/logout`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        }),
+      ]);
       router.push('/login');
+      router.refresh();
     } catch (error) {
       console.log({ error });
     } finally {
@@ -36,6 +47,26 @@ export default function Navbar() {
       name: 'Dashboard',
       href: '/dashboard',
       current: pathname === '/dashboard'
+    },
+    {
+      name: 'Apps SSO',
+      href: '/dashboard/apps',
+      current: pathname?.startsWith('/dashboard/apps')
+    },
+    {
+      name: 'Usuarios',
+      href: '/dashboard/users',
+      current: pathname?.startsWith('/dashboard/users')
+    },
+    {
+      name: 'Grupos',
+      href: '/dashboard/groups',
+      current: pathname?.startsWith('/dashboard/groups')
+    },
+    {
+      name: 'API Keys',
+      href: '/dashboard/api-keys',
+      current: pathname?.startsWith('/dashboard/api-keys')
     },
     {
       name: 'Ventas',
@@ -53,6 +84,7 @@ export default function Navbar() {
       current: pathname?.startsWith('/dashboard/images')
     }
   ];
+
   return (
     <>
       <Disclosure as="nav" className="bg-gray-800">
@@ -65,8 +97,8 @@ export default function Navbar() {
                     <Image
                       className="h-8 w-8"
                       src="https://ezegatica.com/assets/images/logo-64.png"
-                      width={'64'}
-                      height={'64'}
+                      width={64}
+                      height={64}
                       alt="Eze Gatica"
                     />
                   </div>
@@ -83,6 +115,7 @@ export default function Navbar() {
                             'rounded-md px-3 py-2 text-sm font-medium'
                           )}
                           aria-current={item.current ? 'page' : undefined}
+                          prefetch
                         >
                           {item.name}
                         </Link>
@@ -91,22 +124,26 @@ export default function Navbar() {
                   </div>
                 </div>
 
-                <div
-                  className="
-                  hidden md:block
-                  flex items-center
-                  space-x-4
-                "
-                >
-                  <span
+                <div className="hidden md:flex items-center space-x-3">
+                  <a
+                    href={accountUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-gray-300 hover:bg-gray-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
+                  >
+                    Mi Cuenta
+                  </a>
+                  <button
+                    type="button"
                     onClick={logout}
-                    className="text-gray-300 hover:bg-gray-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium hover:cursor-pointer"
+                    disabled={loading}
+                    className="text-gray-300 hover:bg-gray-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
                   >
                     {loading ? <Spinner size="small" /> : 'Logout'}
-                  </span>
+                  </button>
                 </div>
+
                 <div className="-mr-2 flex md:hidden">
-                  {/* Mobile menu button */}
                   <Disclosure.Button className="inline-flex items-center justify-center rounded-md bg-gray-800 p-2 text-gray-400 hover:bg-gray-700 hover:text-white focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-gray-800">
                     <span className="sr-only">Open main menu</span>
                     {open ? (
@@ -137,6 +174,22 @@ export default function Navbar() {
                     {item.name}
                   </Disclosure.Button>
                 ))}
+                <a
+                  href={accountUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block rounded-md px-3 py-2 text-base font-medium text-gray-300 hover:bg-gray-700 hover:text-white"
+                >
+                  Mi Cuenta
+                </a>
+                <button
+                  type="button"
+                  onClick={logout}
+                  disabled={loading}
+                  className="block w-full text-left rounded-md px-3 py-2 text-base font-medium text-red-300 hover:bg-gray-700 hover:text-white"
+                >
+                  {loading ? 'Saliendo...' : 'Logout'}
+                </button>
               </div>
             </Disclosure.Panel>
           </>
