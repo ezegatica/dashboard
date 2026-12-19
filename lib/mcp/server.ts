@@ -15,6 +15,10 @@ import {
   setAppGroups,
 } from '@/lib/auth-groups';
 import { getShortenerURL } from '@/lib/urls';
+import {
+  getQmpEdgeConfigAdmin,
+  patchQmpEdgeConfig,
+} from '@/lib/qmp-edge-config';
 import { fetchImages, fetchToken } from '@/app/dashboard/images/api';
 
 const MCP_PROTOCOL_VERSION = '2025-03-26';
@@ -684,6 +688,44 @@ const TOOLS: McpToolDef[] = [
           ? args.range
           : '30d';
       return getAuthStats(token, range);
+    },
+  },
+
+  // --- QMP (Edge Config) ---
+  {
+    name: 'qmp_config_get',
+    description:
+      'Read ¿Qué me pongo? runtime settings from Vercel Edge Config (aviso_qmp, read_only_mode, maintenance_message, rate_limit_minutes) and whether write access (VERCEL_API_TOKEN) is enabled.',
+    inputSchema: { type: 'object', properties: {} },
+    handler: async () => getQmpEdgeConfigAdmin(),
+  },
+  {
+    name: 'qmp_config_update',
+    description:
+      'Update one or more ¿Qué me pongo? settings in Vercel Edge Config (requires VERCEL_API_TOKEN).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        aviso_qmp: { type: 'string', description: 'Floating announcement banner text (empty to hide).' },
+        read_only_mode: { type: 'boolean', description: 'When true, blocks all write actions in QMP.' },
+        maintenance_message: { type: 'string', description: 'Message shown when read_only_mode is active.' },
+        rate_limit_minutes: { type: 'number', description: 'Minimum minutes between outfit logs (1-1440).' },
+      },
+    },
+    handler: async (args) => {
+      const updates: {
+        aviso_qmp?: string;
+        read_only_mode?: boolean;
+        maintenance_message?: string;
+        rate_limit_minutes?: number;
+      } = {};
+      if (typeof args.aviso_qmp === 'string') updates.aviso_qmp = args.aviso_qmp;
+      if (typeof args.read_only_mode === 'boolean') updates.read_only_mode = args.read_only_mode;
+      if (typeof args.maintenance_message === 'string')
+        updates.maintenance_message = args.maintenance_message;
+      if (args.rate_limit_minutes !== undefined)
+        updates.rate_limit_minutes = Number(args.rate_limit_minutes);
+      return patchQmpEdgeConfig(updates);
     },
   },
 ];
