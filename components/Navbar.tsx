@@ -1,8 +1,12 @@
 'use client';
 import { usePathname, useRouter } from 'next/navigation';
-import React from 'react';
-import { Disclosure } from '@headlessui/react';
-import { Bars3Icon, XMarkIcon } from '@heroicons/react/24/outline';
+import React, { Fragment } from 'react';
+import { Disclosure, Menu, Transition } from '@headlessui/react';
+import {
+  Bars3Icon,
+  ChevronDownIcon,
+  XMarkIcon,
+} from '@heroicons/react/24/outline';
 import Image from 'next/image';
 import Link from 'next/link';
 import Spinner from './Spinner';
@@ -42,47 +46,52 @@ export default function Navbar() {
     }
   };
 
-  const navigation = [
+  const gatiAuthItems = [
     {
-      name: 'Dashboard',
-      href: '/dashboard',
-      current: pathname === '/dashboard'
-    },
-    {
-      name: 'Apps SSO',
+      name: 'Apps',
       href: '/dashboard/apps',
-      current: pathname?.startsWith('/dashboard/apps')
+      current: pathname?.startsWith('/dashboard/apps'),
     },
     {
       name: 'Usuarios',
       href: '/dashboard/users',
-      current: pathname?.startsWith('/dashboard/users')
+      current: pathname?.startsWith('/dashboard/users'),
     },
     {
       name: 'Grupos',
       href: '/dashboard/groups',
-      current: pathname?.startsWith('/dashboard/groups')
+      current: pathname?.startsWith('/dashboard/groups'),
     },
     {
       name: 'API Keys',
       href: '/dashboard/api-keys',
-      current: pathname?.startsWith('/dashboard/api-keys')
+      current: pathname?.startsWith('/dashboard/api-keys'),
+    },
+  ];
+
+  const isGatiAuthActive = gatiAuthItems.some((item) => item.current);
+
+  const linksAfter = [
+    {
+      name: 'QMP',
+      href: '/dashboard/qmp',
+      current: pathname?.startsWith('/dashboard/qmp'),
     },
     {
       name: 'Ventas',
       href: '/dashboard/ventas',
-      current: pathname === '/dashboard/ventas'
+      current: pathname === '/dashboard/ventas',
     },
     {
       name: 'URLs',
       href: '/dashboard/urls',
-      current: pathname?.startsWith('/dashboard/urls')
+      current: pathname?.startsWith('/dashboard/urls'),
     },
     {
       name: 'Images',
       href: '/dashboard/images',
-      current: pathname?.startsWith('/dashboard/images')
-    }
+      current: pathname?.startsWith('/dashboard/images'),
+    },
   ];
 
   return (
@@ -103,8 +112,67 @@ export default function Navbar() {
                     />
                   </div>
                   <div className="hidden md:block">
-                    <div className="ml-10 flex items-baseline space-x-4">
-                      {navigation.map(item => (
+                    <div className="ml-10 flex items-center space-x-2">
+                      <Link
+                        href="/dashboard"
+                        className={classNames(
+                          pathname === '/dashboard'
+                            ? 'bg-gray-900 text-white'
+                            : 'text-gray-300 hover:bg-gray-700 hover:text-white',
+                          'rounded-md px-3 py-2 text-sm font-medium'
+                        )}
+                        aria-current={pathname === '/dashboard' ? 'page' : undefined}
+                        prefetch
+                      >
+                        Dashboard
+                      </Link>
+
+                      <Menu as="div" className="relative">
+                        <Menu.Button
+                          className={classNames(
+                            isGatiAuthActive
+                              ? 'bg-gray-900 text-white'
+                              : 'text-gray-300 hover:bg-gray-700 hover:text-white',
+                            'inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium focus:outline-none'
+                          )}
+                        >
+                          Gati Auth
+                          <ChevronDownIcon className="h-4 w-4" aria-hidden="true" />
+                        </Menu.Button>
+                        <Transition
+                          as={Fragment}
+                          enter="transition ease-out duration-100"
+                          enterFrom="transform opacity-0 scale-95"
+                          enterTo="transform opacity-100 scale-100"
+                          leave="transition ease-in duration-75"
+                          leaveFrom="transform opacity-100 scale-100"
+                          leaveTo="transform opacity-0 scale-95"
+                        >
+                          <Menu.Items className="absolute left-0 z-50 mt-2 w-48 origin-top-left rounded-md bg-white py-1 shadow-lg ring-1 ring-black/5 focus:outline-none">
+                            {gatiAuthItems.map((item) => (
+                              <Menu.Item key={item.name}>
+                                {({ active }) => (
+                                  <Link
+                                    href={item.href}
+                                    className={classNames(
+                                      item.current
+                                        ? 'bg-gray-100 font-semibold text-gray-900'
+                                        : active
+                                          ? 'bg-gray-50 text-gray-900'
+                                          : 'text-gray-700',
+                                      'block px-4 py-2 text-sm'
+                                    )}
+                                  >
+                                    {item.name}
+                                  </Link>
+                                )}
+                              </Menu.Item>
+                            ))}
+                          </Menu.Items>
+                        </Transition>
+                      </Menu>
+
+                      {linksAfter.map((item) => (
                         <Link
                           key={item.name}
                           href={item.href}
@@ -158,7 +226,43 @@ export default function Navbar() {
 
             <Disclosure.Panel className="md:hidden">
               <div className="space-y-1 px-2 pt-2 pb-3 sm:px-3">
-                {navigation.map(item => (
+                <Disclosure.Button
+                  as={Link}
+                  href="/dashboard"
+                  className={classNames(
+                    pathname === '/dashboard'
+                      ? 'bg-gray-900 text-white'
+                      : 'text-gray-300 hover:bg-gray-700 hover:text-white',
+                    'block rounded-md px-3 py-2 text-base font-medium'
+                  )}
+                >
+                  Dashboard
+                </Disclosure.Button>
+
+                <div className="pt-2 pb-1">
+                  <p className="px-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
+                    Gati Auth
+                  </p>
+                  <div className="mt-1 space-y-1 pl-2">
+                    {gatiAuthItems.map((item) => (
+                      <Disclosure.Button
+                        key={item.name}
+                        as={Link}
+                        href={item.href}
+                        className={classNames(
+                          item.current
+                            ? 'bg-gray-900 text-white'
+                            : 'text-gray-300 hover:bg-gray-700 hover:text-white',
+                          'block rounded-md px-3 py-2 text-base font-medium'
+                        )}
+                      >
+                        {item.name}
+                      </Disclosure.Button>
+                    ))}
+                  </div>
+                </div>
+
+                {linksAfter.map((item) => (
                   <Disclosure.Button
                     key={item.name}
                     as={Link}

@@ -15,6 +15,15 @@ import {
   setAppGroups,
 } from '@/lib/auth-groups';
 import { getShortenerURL } from '@/lib/urls';
+import {
+  getQmpEdgeConfigAdmin,
+  patchQmpEdgeConfig,
+} from '@/lib/qmp-edge-config';
+import {
+  listQmpPushSubscribers,
+  sendQmpPushToUser,
+  type QmpPushTarget,
+} from '@/lib/qmp-push';
 import { fetchImages, fetchToken } from '@/app/dashboard/images/api';
 
 const MCP_PROTOCOL_VERSION = '2025-03-26';
@@ -684,6 +693,103 @@ const TOOLS: McpToolDef[] = [
           ? args.range
           : '30d';
       return getAuthStats(token, range);
+    },
+  },
+
+  // --- QMP (Edge Config) ---
+  {
+    name: 'qmp_config_get',
+    description:
+      'Read ¿Qué me pongo? runtime settings and feature kill switches from Vercel Edge Config (aviso_qmp, read_only_mode, maintenance_message, rate_limit_minutes, trips_enabled, push_enabled, public_api_enabled).',
+    inputSchema: { type: 'object', properties: {} },
+    handler: async () => getQmpEdgeConfigAdmin(),
+  },
+  {
+    name: 'qmp_config_update',
+    description:
+      'Update one or more ¿Qué me pongo? settings or feature kill switches in Vercel Edge Config (requires VERCEL_API_TOKEN).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        aviso_qmp: { type: 'string', description: 'Floating announcement banner text (empty to hide).' },
+        read_only_mode: { type: 'boolean', description: 'When true, blocks all write actions in QMP.' },
+        maintenance_message: { type: 'string', description: 'Message shown when read_only_mode is active.' },
+        rate_limit_minutes: { type: 'number', description: 'Minimum minutes between outfit logs (1-1440).' },
+        trips_enabled: { type: 'boolean', description: 'Kill switch for Trips feature.' },
+        push_enabled: { type: 'boolean', description: 'Kill switch for Web Push morning notifications.' },
+        public_api_enabled: { type: 'boolean', description: 'Kill switch for /api/v1/today personal API.' },
+      },
+    },
+    handler: async (args) => {
+      const updates: {
+        aviso_qmp?: string;
+        read_only_mode?: boolean;
+        maintenance_message?: string;
+        rate_limit_minutes?: number;
+        trips_enabled?: boolean;
+        push_enabled?: boolean;
+        public_api_enabled?: boolean;
+      } = {};
+      if (typeof args.aviso_qmp === 'string') updates.aviso_qmp = args.aviso_qmp;
+      if (typeof args.read_only_mode === 'boolean') updates.read_only_mode = args.read_only_mode;
+      if (typeof args.maintenance_message === 'string')
+        updates.maintenance_message = args.maintenance_message;
+      if (args.rate_limit_minutes !== undefined)
+        updates.rate_limit_minutes = Number(args.rate_limit_minutes);
+      if (typeof args.trips_enabled === 'boolean') updates.trips_enabled = args.trips_enabled;
+      if (typeof args.push_enabled === 'boolean') updates.push_enabled = args.push_enabled;
+      if (typeof args.public_api_enabled === 'boolean')
+        updates.public_api_enabled = args.public_api_enabled;
+      return patchQmpEdgeConfig(updates);
+    },
+  },
+  {
+    name: 'qmp_push_subscribers_list',
+    description:
+      'List ¿Qué me pongo? users with Web Push notifications enabled via the qmp Cloudflare Worker (skyler.eze.net.ar).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        target: {
+          type: 'string',
+          enum: ['prod', 'preview'],
+          description: 'Target QMP environment (defaults to prod).',
+        },
+      },
+    },
+    handler: async (args, token) => {
+      const target: QmpPushTarget = args.target === 'preview' ? 'preview' : 'prod';
+      return { subscribers: await listQmpPushSubscribers(token, target) };
+    },
+  },
+  {
+    name: 'qmp_push_send',
+    description:
+      'Trigger an immediate Web Push notification to a specific subscribed ¿Qué me pongo? user via the qmp Cloudflare Worker (admin-only). If title/body are omitted, sends the user’s real daily outfit recommendation.',
+    inputSchema: {
+      type: 'object',
+      required: ['userId'],
+      properties: {
+        userId: { type: 'string', description: 'Target user ID with push notifications enabled.' },
+        title: { type: 'string', description: 'Optional custom notification title.' },
+        body: { type: 'string', description: 'Optional custom notification body.' },
+        target: {
+          type: 'string',
+          enum: ['prod', 'preview'],
+          description: 'Target QMP environment (defaults to prod).',
+        },
+      },
+    },
+    handler: async (args, token) => {
+      const userId = typeof args.userId === 'string' ? args.userId.trim() : '';
+      if (!userId) throw new Error('userId is required');
+      const target: QmpPushTarget = args.target === 'preview' ? 'preview' : 'prod';
+      return sendQmpPushToUser(token, {
+        userId,
+        title: typeof args.title === 'string' ? args.title : undefined,
+        body: typeof args.body === 'string' ? args.body : undefined,
+        target,
+      });
     },
   },
 ];
