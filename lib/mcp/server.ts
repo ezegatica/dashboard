@@ -3,6 +3,7 @@ import { GatiAuthClient, type GatiUser } from '@gati/auth';
 import prisma from '@lib/prisma';
 import { createGatiAdminClient, gatiAuthConfig } from '@/lib/auth';
 import { createApiKey, listApiKeys, revokeApiKey } from '@/lib/auth-apikeys';
+import { getAuthStats, type StatsRange } from '@/lib/auth-stats';
 import {
   addUserToGroup,
   createUserGroup,
@@ -659,6 +660,30 @@ const TOOLS: McpToolDef[] = [
       });
       if (!res.ok) throw new Error(`Failed to fetch logs (${res.status})`);
       return res.json();
+    },
+  },
+
+  // --- Analytics / Stats SSO ---
+  {
+    name: 'stats_get',
+    description:
+      'Fetch admin-only Gati Auth analytics: total users, DAU/MAU, daily/monthly time series, per-app usage, active sessions, and auth method adoption.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        range: {
+          type: 'string',
+          enum: ['7d', '30d', '90d', '12m'],
+          description: 'Range for daily time series and per-app event counts (defaults to 30d).',
+        },
+      },
+    },
+    handler: async (args, token) => {
+      const range: StatsRange =
+        args.range === '7d' || args.range === '90d' || args.range === '12m'
+          ? args.range
+          : '30d';
+      return getAuthStats(token, range);
     },
   },
 ];
