@@ -37,6 +37,13 @@ export const getAuthUIURL = () => {
   }
 };
 
+export const getQmpWorkerURL = () => {
+  if (process.env.QMP_WORKER_URL) {
+    return process.env.QMP_WORKER_URL.replace(/\/+$/, '');
+  }
+  return 'https://skyler.eze.net.ar';
+};
+
 export type ShortURL = {
   name: string;
   metadata: {

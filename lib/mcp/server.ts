@@ -19,6 +19,11 @@ import {
   getQmpEdgeConfigAdmin,
   patchQmpEdgeConfig,
 } from '@/lib/qmp-edge-config';
+import {
+  listQmpPushSubscribers,
+  sendQmpPushToUser,
+  type QmpPushTarget,
+} from '@/lib/qmp-push';
 import { fetchImages, fetchToken } from '@/app/dashboard/images/api';
 
 const MCP_PROTOCOL_VERSION = '2025-03-26';
@@ -736,6 +741,55 @@ const TOOLS: McpToolDef[] = [
       if (typeof args.public_api_enabled === 'boolean')
         updates.public_api_enabled = args.public_api_enabled;
       return patchQmpEdgeConfig(updates);
+    },
+  },
+  {
+    name: 'qmp_push_subscribers_list',
+    description:
+      'List ¿Qué me pongo? users with Web Push notifications enabled via the qmp Cloudflare Worker (skyler.eze.net.ar).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        target: {
+          type: 'string',
+          enum: ['prod', 'preview'],
+          description: 'Target QMP environment (defaults to prod).',
+        },
+      },
+    },
+    handler: async (args, token) => {
+      const target: QmpPushTarget = args.target === 'preview' ? 'preview' : 'prod';
+      return { subscribers: await listQmpPushSubscribers(token, target) };
+    },
+  },
+  {
+    name: 'qmp_push_send',
+    description:
+      'Trigger an immediate Web Push notification to a specific subscribed ¿Qué me pongo? user via the qmp Cloudflare Worker (admin-only). If title/body are omitted, sends the user’s real daily outfit recommendation.',
+    inputSchema: {
+      type: 'object',
+      required: ['userId'],
+      properties: {
+        userId: { type: 'string', description: 'Target user ID with push notifications enabled.' },
+        title: { type: 'string', description: 'Optional custom notification title.' },
+        body: { type: 'string', description: 'Optional custom notification body.' },
+        target: {
+          type: 'string',
+          enum: ['prod', 'preview'],
+          description: 'Target QMP environment (defaults to prod).',
+        },
+      },
+    },
+    handler: async (args, token) => {
+      const userId = typeof args.userId === 'string' ? args.userId.trim() : '';
+      if (!userId) throw new Error('userId is required');
+      const target: QmpPushTarget = args.target === 'preview' ? 'preview' : 'prod';
+      return sendQmpPushToUser(token, {
+        userId,
+        title: typeof args.title === 'string' ? args.title : undefined,
+        body: typeof args.body === 'string' ? args.body : undefined,
+        target,
+      });
     },
   },
 ];
