@@ -695,14 +695,14 @@ const TOOLS: McpToolDef[] = [
   {
     name: 'qmp_config_get',
     description:
-      'Read ¿Qué me pongo? runtime settings from Vercel Edge Config (aviso_qmp, read_only_mode, maintenance_message, rate_limit_minutes) and whether write access (VERCEL_API_TOKEN) is enabled.',
+      'Read ¿Qué me pongo? runtime settings and feature kill switches from Vercel Edge Config (aviso_qmp, read_only_mode, maintenance_message, rate_limit_minutes, trips_enabled, push_enabled, public_api_enabled).',
     inputSchema: { type: 'object', properties: {} },
     handler: async () => getQmpEdgeConfigAdmin(),
   },
   {
     name: 'qmp_config_update',
     description:
-      'Update one or more ¿Qué me pongo? settings in Vercel Edge Config (requires VERCEL_API_TOKEN).',
+      'Update one or more ¿Qué me pongo? settings or feature kill switches in Vercel Edge Config (requires VERCEL_API_TOKEN).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -710,6 +710,9 @@ const TOOLS: McpToolDef[] = [
         read_only_mode: { type: 'boolean', description: 'When true, blocks all write actions in QMP.' },
         maintenance_message: { type: 'string', description: 'Message shown when read_only_mode is active.' },
         rate_limit_minutes: { type: 'number', description: 'Minimum minutes between outfit logs (1-1440).' },
+        trips_enabled: { type: 'boolean', description: 'Kill switch for Trips feature.' },
+        push_enabled: { type: 'boolean', description: 'Kill switch for Web Push morning notifications.' },
+        public_api_enabled: { type: 'boolean', description: 'Kill switch for /api/v1/today personal API.' },
       },
     },
     handler: async (args) => {
@@ -718,6 +721,9 @@ const TOOLS: McpToolDef[] = [
         read_only_mode?: boolean;
         maintenance_message?: string;
         rate_limit_minutes?: number;
+        trips_enabled?: boolean;
+        push_enabled?: boolean;
+        public_api_enabled?: boolean;
       } = {};
       if (typeof args.aviso_qmp === 'string') updates.aviso_qmp = args.aviso_qmp;
       if (typeof args.read_only_mode === 'boolean') updates.read_only_mode = args.read_only_mode;
@@ -725,6 +731,10 @@ const TOOLS: McpToolDef[] = [
         updates.maintenance_message = args.maintenance_message;
       if (args.rate_limit_minutes !== undefined)
         updates.rate_limit_minutes = Number(args.rate_limit_minutes);
+      if (typeof args.trips_enabled === 'boolean') updates.trips_enabled = args.trips_enabled;
+      if (typeof args.push_enabled === 'boolean') updates.push_enabled = args.push_enabled;
+      if (typeof args.public_api_enabled === 'boolean')
+        updates.public_api_enabled = args.public_api_enabled;
       return patchQmpEdgeConfig(updates);
     },
   },

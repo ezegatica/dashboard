@@ -183,6 +183,80 @@ export default function QmpEdgeConfigManager({
           />
         </div>
 
+        <div className="space-y-3 border-t border-gray-100 pt-5">
+          <div>
+            <h3 className="text-sm font-semibold text-gray-900">
+              Kill switches por feature
+            </h3>
+            <p className="mt-0.5 text-xs text-gray-500">
+              Desactivá una funcionalidad puntual en caliente sin redeployar.
+            </p>
+          </div>
+
+          <label className="flex items-center justify-between gap-4 rounded-md border border-gray-100 p-3">
+            <div>
+              <span className="block text-sm font-medium text-gray-900">
+                Viajes (<code>trips_enabled</code>)
+              </span>
+              <span className="block text-xs text-gray-500">
+                Habilita /app/viajes, creación/edición y enlaces compartidos.
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={config.trips_enabled}
+              disabled={!canWrite || isPending}
+              onChange={(e) =>
+                setConfig((prev) => ({ ...prev, trips_enabled: e.target.checked }))
+              }
+              className="h-5 w-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-50"
+            />
+          </label>
+
+          <label className="flex items-center justify-between gap-4 rounded-md border border-gray-100 p-3">
+            <div>
+              <span className="block text-sm font-medium text-gray-900">
+                Notificaciones Push (<code>push_enabled</code>)
+              </span>
+              <span className="block text-xs text-gray-500">
+                Habilita suscripciones Web Push y el cron matutino.
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={config.push_enabled}
+              disabled={!canWrite || isPending}
+              onChange={(e) =>
+                setConfig((prev) => ({ ...prev, push_enabled: e.target.checked }))
+              }
+              className="h-5 w-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-50"
+            />
+          </label>
+
+          <label className="flex items-center justify-between gap-4 rounded-md border border-gray-100 p-3">
+            <div>
+              <span className="block text-sm font-medium text-gray-900">
+                API personal (<code>public_api_enabled</code>)
+              </span>
+              <span className="block text-xs text-gray-500">
+                Habilita /api/v1/today para iOS Shortcuts y widgets.
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={config.public_api_enabled}
+              disabled={!canWrite || isPending}
+              onChange={(e) =>
+                setConfig((prev) => ({
+                  ...prev,
+                  public_api_enabled: e.target.checked,
+                }))
+              }
+              className="h-5 w-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-50"
+            />
+          </label>
+        </div>
+
         <div className="flex justify-end pt-2">
           <button
             type="submit"

@@ -10,12 +10,21 @@ export interface QmpConfigValues {
   read_only_mode: boolean;
   maintenance_message: string;
   rate_limit_minutes: number;
+  trips_enabled: boolean;
+  push_enabled: boolean;
+  public_api_enabled: boolean;
 }
 
 export interface QmpConfigResponse {
   canWrite: boolean;
   edgeConfigId: string;
   config: QmpConfigValues;
+}
+
+function parseBool(value: unknown, fallback: boolean): boolean {
+  if (value === true || value === 'true') return true;
+  if (value === false || value === 'false') return false;
+  return fallback;
 }
 
 function normalizeConfig(raw: Record<string, unknown>): QmpConfigValues {
@@ -27,11 +36,14 @@ function normalizeConfig(raw: Record<string, unknown>): QmpConfigValues {
         : raw.aviso_qmp
           ? String(raw.aviso_qmp)
           : '',
-    read_only_mode: raw.read_only_mode === true || raw.read_only_mode === 'true',
+    read_only_mode: parseBool(raw.read_only_mode, false),
     maintenance_message:
       typeof raw.maintenance_message === 'string' ? raw.maintenance_message : '',
     rate_limit_minutes:
       Number.isFinite(rate) && rate >= 1 && rate <= 1440 ? Math.round(rate) : 30,
+    trips_enabled: parseBool(raw.trips_enabled, true),
+    push_enabled: parseBool(raw.push_enabled, true),
+    public_api_enabled: parseBool(raw.public_api_enabled, true),
   };
 }
 
@@ -62,18 +74,22 @@ export async function getQmpEdgeConfigAdmin(): Promise<QmpConfigResponse> {
     }
   }
 
-  // Read-only fallback via Edge Config SDK
   try {
     const items = await getAll([
       'aviso_qmp',
       'read_only_mode',
       'maintenance_message',
       'rate_limit_minutes',
+      'trips_enabled',
+      'push_enabled',
+      'public_api_enabled',
     ]);
     return {
       canWrite: Boolean(apiToken),
       edgeConfigId: QMP_EDGE_CONFIG_ID,
-      config: normalizeConfig((items || {}) as unknown as Record<string, unknown>),
+      config: normalizeConfig(
+        (items || {}) as unknown as Record<string, unknown>
+      ),
     };
   } catch {
     return {
@@ -121,6 +137,27 @@ export async function patchQmpEdgeConfig(
       operation: 'upsert',
       key: 'rate_limit_minutes',
       value: rate,
+    });
+  }
+  if (typeof updates.trips_enabled === 'boolean') {
+    items.push({
+      operation: 'upsert',
+      key: 'trips_enabled',
+      value: updates.trips_enabled,
+    });
+  }
+  if (typeof updates.push_enabled === 'boolean') {
+    items.push({
+      operation: 'upsert',
+      key: 'push_enabled',
+      value: updates.push_enabled,
+    });
+  }
+  if (typeof updates.public_api_enabled === 'boolean') {
+    items.push({
+      operation: 'upsert',
+      key: 'public_api_enabled',
+      value: updates.public_api_enabled,
     });
   }
 
