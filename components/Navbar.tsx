@@ -78,6 +78,11 @@ export default function Navbar() {
       current: pathname?.startsWith('/dashboard/qmp'),
     },
     {
+      name: 'Emails',
+      href: '/dashboard/emails',
+      current: pathname?.startsWith('/dashboard/emails'),
+    },
+    {
       name: 'Ventas',
       href: '/dashboard/ventas',
       current: pathname === '/dashboard/ventas',
