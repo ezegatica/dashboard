@@ -9,6 +9,7 @@ export interface EmailLogSummary {
   sourceApp: string;
   environment: string;
   templateId: string;
+  templateVersion: number;
   senderId: string;
   fromAddress: string;
   originalTo: string;
@@ -58,6 +59,8 @@ export interface EmailTemplateInfo {
   modeOverride: EmailModeOverride;
   sensitive: boolean;
   allowRetry: boolean;
+  latestVersion: number;
+  versions: number[];
   variants: Array<{ key: string; label: string }>;
 }
 

@@ -385,7 +385,10 @@ export default function EmailsManager({
                         <div className="text-gray-400">{row.environment}</div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-gray-700">
-                        {row.templateId}
+                        <span>{row.templateId}</span>{' '}
+                        <span className="rounded bg-gray-100 px-1 py-0.5 text-[10px] text-gray-500">
+                          v{row.templateVersion}
+                        </span>
                       </td>
                       <td className="max-w-[180px] truncate px-3 py-2.5 text-xs text-gray-700" title={row.originalTo}>
                         {row.originalTo}
@@ -474,6 +477,9 @@ export default function EmailsManager({
                       <code className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-600">
                         {t.id}
                       </code>
+                      <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">
+                        v{t.latestVersion}
+                      </span>
                       {t.sensitive && (
                         <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-medium text-purple-800">
                           sensible
@@ -636,7 +642,9 @@ export default function EmailsManager({
                   </div>
                   <div>
                     <span className="text-gray-400">Template:</span>{' '}
-                    <span className="font-mono">{selectedDetail.templateId}</span>
+                    <span className="font-mono">
+                      {selectedDetail.templateId} v{selectedDetail.templateVersion}
+                    </span>
                   </div>
                 </div>
 
