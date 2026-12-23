@@ -24,6 +24,15 @@ import {
   sendQmpPushToUser,
   type QmpPushTarget,
 } from '@/lib/qmp-push';
+import {
+  getEmailLog,
+  listEmailLogs,
+  listEmailTemplates,
+  retryEmailLog,
+  sendTestEmail,
+  setEmailTemplateOverride,
+  type EmailModeOverride,
+} from '@/lib/mailer';
 import { fetchImages, fetchToken } from '@/app/dashboard/images/api';
 
 const MCP_PROTOCOL_VERSION = '2025-03-26';
@@ -542,6 +551,108 @@ const TOOLS: McpToolDef[] = [
     description: 'Revalidate the Ventas storefront root cache.',
     inputSchema: { type: 'object', properties: {} },
     handler: async () => revalidateVentas(),
+  },
+
+  // --- Emails (Mailer via auth-2) ---
+  {
+    name: 'emails_list',
+    description:
+      'List audited emails from the internal mailer worker (via auth-2) with optional filters and 7-day metrics.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'number' },
+        offset: { type: 'number' },
+        status: { type: 'string', enum: ['sent', 'failed', 'intercepted', 'redirected'] },
+        sourceApp: { type: 'string' },
+        templateId: { type: 'string' },
+        search: { type: 'string' },
+        onlyIssues: { type: 'boolean' },
+      },
+    },
+    handler: async (args, token) =>
+      listEmailLogs(token, {
+        limit: args.limit !== undefined ? Number(args.limit) : undefined,
+        offset: args.offset !== undefined ? Number(args.offset) : undefined,
+        status: typeof args.status === 'string' ? args.status : undefined,
+        sourceApp: typeof args.sourceApp === 'string' ? args.sourceApp : undefined,
+        templateId: typeof args.templateId === 'string' ? args.templateId : undefined,
+        search: typeof args.search === 'string' ? args.search : undefined,
+        onlyIssues: Boolean(args.onlyIssues),
+      }),
+  },
+  {
+    name: 'emails_get',
+    description: 'Get full detail of an audited email log including HTML body and optional live Resend status.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        includeResendStatus: { type: 'boolean' },
+      },
+      required: ['id'],
+    },
+    handler: async (args, token) =>
+      getEmailLog(token, String(args.id), args.includeResendStatus !== false),
+  },
+  {
+    name: 'emails_retry',
+    description: 'Retry sending a failed or intercepted non-sensitive email log.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        forceSend: { type: 'boolean' },
+      },
+      required: ['id'],
+    },
+    handler: async (args, token) =>
+      retryEmailLog(token, String(args.id), Boolean(args.forceSend)),
+  },
+  {
+    name: 'emails_templates_list',
+    description: 'List registered mailer templates, default senders, sample variants, and active D1 overrides.',
+    inputSchema: { type: 'object', properties: {} },
+    handler: async (_args, token) => listEmailTemplates(token),
+  },
+  {
+    name: 'emails_template_set_mode',
+    description: 'Set a live mode override for a mailer template (default, sink, redirect, disabled).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        templateId: { type: 'string' },
+        modeOverride: { type: 'string', enum: ['default', 'sink', 'redirect', 'disabled'] },
+      },
+      required: ['templateId', 'modeOverride'],
+    },
+    handler: async (args, token) =>
+      setEmailTemplateOverride(
+        token,
+        String(args.templateId),
+        String(args.modeOverride) as EmailModeOverride
+      ),
+  },
+  {
+    name: 'emails_send_test',
+    description: 'Render and send (or sink) a test email using a registered template and sample variant.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        templateId: { type: 'string' },
+        variant: { type: 'string' },
+        to: { type: 'string' },
+        mode: { type: 'string', enum: ['sink', 'send'] },
+      },
+      required: ['templateId', 'to'],
+    },
+    handler: async (args, token) =>
+      sendTestEmail(token, {
+        templateId: String(args.templateId),
+        variant: typeof args.variant === 'string' ? args.variant : undefined,
+        to: String(args.to),
+        mode: args.mode === 'send' ? 'send' : 'sink',
+      }),
   },
 
   // --- URL Shortener ---
