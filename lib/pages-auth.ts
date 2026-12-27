@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { GatiAuthClient } from '@gati/auth';
 import { gatiAuthConfig } from './auth';
+import { assertBoundedString, assertHttpUrl, assertSafeSlug } from './security';
 
 function extractAccessToken(req: NextApiRequest): string | null {
   const authHeader = req.headers.authorization;
@@ -32,14 +33,43 @@ export async function requireAdminPagesApi(
 
 export function pickItemFields(body: Record<string, unknown>, partial = false) {
   const data: Record<string, unknown> = {};
-  if (!partial || body.slug !== undefined) data.slug = String(body.slug ?? '');
-  if (!partial || body.nombre !== undefined) data.nombre = String(body.nombre ?? '');
-  if (!partial || body.descripcion !== undefined) data.descripcion = String(body.descripcion ?? '');
-  if (!partial || body.short_descripcion !== undefined) {
-    data.short_descripcion = String(body.short_descripcion ?? '');
+  if (!partial || body.slug !== undefined) {
+    data.slug = assertSafeSlug(body.slug, 'slug');
   }
-  if (!partial || body.precio !== undefined) data.precio = Number(body.precio ?? 0);
-  if (body.vendido !== undefined) data.vendido = Boolean(body.vendido);
-  if (Array.isArray(body.imagen)) data.imagen = body.imagen.map(String);
+  if (!partial || body.nombre !== undefined) {
+    data.nombre = assertBoundedString(body.nombre, 'nombre', 200);
+  }
+  if (!partial || body.descripcion !== undefined) {
+    data.descripcion = assertBoundedString(body.descripcion, 'descripcion', 5000);
+  }
+  if (!partial || body.short_descripcion !== undefined) {
+    data.short_descripcion = assertBoundedString(
+      body.short_descripcion,
+      'short_descripcion',
+      500
+    );
+  }
+  if (!partial || body.precio !== undefined) {
+    const precio = Number(body.precio);
+    if (!Number.isFinite(precio) || precio < 0 || precio > 1_000_000_000) {
+      throw new Error('precio inválido');
+    }
+    data.precio = precio;
+  }
+  if (body.vendido !== undefined) {
+    data.vendido = Boolean(body.vendido);
+  }
+  if (body.imagen !== undefined) {
+    if (!Array.isArray(body.imagen)) {
+      throw new Error('imagen debe ser una lista de URLs');
+    }
+    const cleaned = body.imagen
+      .map((entry) => (typeof entry === 'string' ? entry.trim() : ''))
+      .filter(Boolean);
+    if (cleaned.length > 20) {
+      throw new Error('imagen no puede superar 20 URLs');
+    }
+    data.imagen = cleaned.map((url) => assertHttpUrl(url, 'URL de imagen'));
+  }
   return data;
 }

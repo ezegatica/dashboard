@@ -1,11 +1,15 @@
 import React from 'react';
+import { requireAdmin } from '@gati/auth/nextjs';
+import { gatiAuthConfig } from '@/lib/auth';
 import ImageCard from './_components/ImageCard';
 import AddImage from './_components/AddImage';
 import { fetchToken, fetchImages } from './api';
 
 export const revalidate = 0;
+export const dynamic = 'force-dynamic';
 
 export default async function ImagesPage() {
+  await requireAdmin(gatiAuthConfig);
   const { token } = await fetchToken();
   const images = await fetchImages(token);
 
@@ -19,7 +23,7 @@ export default async function ImagesPage() {
             </h1>
           </div>
           <div className="mt-4 sm:mt-0 sm:ml-16 sm:flex-none">
-            <AddImage token={token} />
+            <AddImage />
           </div>
         </div>
         <ul

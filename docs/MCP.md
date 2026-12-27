@@ -31,8 +31,14 @@ The MCP server supports two Bearer authentication methods (`Authorization: Beare
 | **QMP** | `qmp_config_get`, `qmp_config_update`, `qmp_push_subscribers_list`, `qmp_push_send` |
 | **Ventas** | `ventas_list`, `ventas_get`, `ventas_create`, `ventas_update`, `ventas_delete`, `ventas_flush_cache` |
 | **URLs** | `urls_list`, `urls_create`, `urls_delete` |
-| **Images** | `images_list` |
+| **Images** | `images_list` (image upload runs strictly server-side via `uploadImagesAction`; Sirv token is never sent to clients) |
 | **Bot Logs** | `logs_get` |
+
+## Security Hardening
+
+- Every tool validates URL schemes (`http:`/`https:` only), slugs, positive integer IDs/pages, and pagination bounds via `lib/security.ts` and `lib/pages-auth.ts`.
+- `authenticateMcpAdmin` fails closed on non-JSON or non-2xx upstream responses from `auth-2` (`/api/account/me`).
+- All dashboard SSR pages, layouts, Server Actions, and Pages API endpoints enforce `requireAdmin` / `requireAdminPagesApi` independently of middleware.
 
 ## Client Configuration Example
 

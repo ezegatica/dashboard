@@ -4,12 +4,17 @@ import Image from 'next/image';
 import Link from 'next/link';
 
 export default function ImageCard({ image }: { image: FileContent }) {
+  const encodedPath = image.filename
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  const imageUrl = `https://i.ezegatica.com/${encodedPath}`;
   return (
     <li key={image.filename} className="relative">
-      <Link href={`https://i.ezegatica.com/${image.filename}`} target="_blank">
+      <Link href={imageUrl} target="_blank" rel="noopener noreferrer">
         <div className="group aspect-h-7 aspect-w-10 block w-full overflow-hidden rounded-lg bg-gray-100 focus-within:ring-2 focus-within:ring-indigo-500 focus-within:ring-offset-2 focus-within:ring-offset-gray-100">
           <Image
-            src={`https://i.ezegatica.com/${image.filename}`}
+            src={imageUrl}
             alt=""
             className="pointer-events-none object-cover group-hover:opacity-75"
             width={400}

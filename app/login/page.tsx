@@ -2,6 +2,7 @@ import Image from 'next/image';
 import { redirect } from 'next/navigation';
 import React, { type JSX } from 'react';
 import { KeyIcon } from '@heroicons/react/24/outline';
+import { sanitizeRedirectPath } from '@/lib/security';
 
 const ERROR_MESSAGES: Record<string, string> = {
   admin_required: 'Tu cuenta no tiene permisos de administrador.',
@@ -15,10 +16,7 @@ export default async function LoginPage({
   searchParams: Promise<{ next?: string; error?: string; logged_out?: string }>;
 }): Promise<JSX.Element> {
   const params = await searchParams;
-  const safeNext =
-    params.next && params.next.startsWith('/') && !params.next.startsWith('//')
-      ? params.next
-      : null;
+  const safeNext = sanitizeRedirectPath(params.next, '');
   const loginHref = safeNext
     ? `/api/auth/login?next=${encodeURIComponent(safeNext)}`
     : '/api/auth/login';

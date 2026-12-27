@@ -10,15 +10,12 @@ export default async function handler(
   if (!(await requireAdminPagesApi(req, res))) return;
 
   if (req.method === 'GET') {
-    const items = await prisma.item.findMany();
-    if (!items) {
-      return res.status(404).json({ error: 'Not found' });
-    }
+    const items = await prisma.item.findMany({ take: 500 });
     return res.status(200).json(items);
   }
 
   if (req.method === 'POST') {
-    const data = pickItemFields((req.body || {}) as Record<string, unknown>, false) as {
+    let data: {
       slug: string;
       nombre: string;
       descripcion: string;
@@ -27,8 +24,15 @@ export default async function handler(
       vendido?: boolean;
       imagen?: string[];
     };
+    try {
+      data = pickItemFields((req.body || {}) as Record<string, unknown>, false) as typeof data;
+    } catch (err) {
+      return res.status(400).json({
+        error: err instanceof Error ? err.message : 'Invalid item payload',
+      });
+    }
     const item = await prisma.item.create({ data });
-    await revalidatePath(item.slug);
+    await revalidatePath(item.slug).catch(() => undefined);
     return res.status(200).json(item);
   }
 

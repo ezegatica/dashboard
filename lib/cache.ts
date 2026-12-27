@@ -2,98 +2,84 @@
 import { get } from '@vercel/edge-config';
 import { requireAdmin } from '@gati/auth/nextjs';
 import { gatiAuthConfig } from './auth';
+import { assertSafeSlug } from './security';
+
+async function getRevalidationSecret(): Promise<string> {
+  const secret = await get('secret');
+  const value = typeof secret === 'string' ? secret.trim() : '';
+  if (!value) {
+    throw new Error('Revalidation secret is not configured');
+  }
+  return value;
+}
 
 export const revalidateRoot = async () => {
   await requireAdmin(gatiAuthConfig);
-  const secret = await get('secret');
+  const secret = await getRevalidationSecret();
   const url = getVentasURL();
   console.info(`Revalidating root in ${url}`);
 
-  const revalidateUrl = new URL(
-    `${url}/api/revalidate`
-  );
-  revalidateUrl.searchParams.append('secret', secret?.toString() || '');
+  const revalidateUrl = new URL(`${url}/api/revalidate`);
+  revalidateUrl.searchParams.set('secret', secret);
 
-  const res = await fetch(revalidateUrl, {
-    method: 'POST'
+  const res = await fetch(revalidateUrl.toString(), {
+    method: 'POST',
+    cache: 'no-store',
   });
-  
+
   if (!res.ok) {
-    console.error({ res });
-    if (res.body) {
-      const text = await res.text();
-      console.error({ res: text });
-    }
-    throw res;
+    console.error(`Failed to revalidate root (${res.status})`);
+    throw new Error(`Failed to revalidate root (${res.status})`);
   }
 
-  if (res.headers.get('content-type')?.includes('application/json')) {
-    const json = await res.json();
-    console.info({ res: json });
-  } else {
-    const text = await res.text();
-    console.info({ res: text });
-  }
-
-  return res;
+  return { ok: true, status: res.status };
 };
 
 export const revalidatePath = async (path: string) => {
   await requireAdmin(gatiAuthConfig);
-  const secret = await get('secret');
-
-  console.log({ secret });
-
+  const safeSlug = assertSafeSlug(path, 'slug');
+  const secret = await getRevalidationSecret();
   const url = getVentasURL();
-  console.info(`Revalidating path ${path} in ${url}`);
+  console.info(`Revalidating path /p/${safeSlug} in ${url}`);
 
-  const revalidateUrl = new URL(
-    `${url}/api/revalidate`
-  );
+  const revalidateUrl = new URL(`${url}/api/revalidate`);
+  revalidateUrl.searchParams.set('secret', secret);
+  revalidateUrl.searchParams.set('path', `/p/${safeSlug}`);
 
-  revalidateUrl.searchParams.append('secret', secret?.toString() || '');
-  revalidateUrl.searchParams.append('path', `/p/${path}`);
-
-  console.log({revalidateUrl});
-
-  const res = await fetch(revalidateUrl, {
-    method: 'POST'
+  const res = await fetch(revalidateUrl.toString(), {
+    method: 'POST',
+    cache: 'no-store',
   });
 
   if (!res.ok) {
-    console.error({ res });
-    if (res.body) {
-      const text = await res.text();
-      console.error({ res: text });
-    }
-    throw res;
+    console.error(`Failed to revalidate path (${res.status})`);
+    throw new Error(`Failed to revalidate path (${res.status})`);
   }
 
-  if (res.headers.get('content-type')?.includes('application/json')) {
-    const json = await res.json();
-    console.info({ res: json });
-  } else {
-    const text = await res.text();
-    console.info({ res: text });
-  }
-
-  return res;
+  return { ok: true, status: res.status };
 };
 
 export async function revalidateAll() {
   await requireAdmin(gatiAuthConfig);
-  const secret = await get('secret');
+  const secret = await getRevalidationSecret();
   const url = getVentasURL();
   console.info(`Revalidating <ALL> in ${url}`);
 
-  const res = await fetch(
-    `${url}/api/revalidate?secret=${secret}&path="/p/[slug]"`,
-    {
-      method: 'POST'
-    }
-  );
-  const json = await res.json();
-  console.info({ res: json });
+  const revalidateUrl = new URL(`${url}/api/revalidate`);
+  revalidateUrl.searchParams.set('secret', secret);
+  revalidateUrl.searchParams.set('path', '/p/[slug]');
+
+  const res = await fetch(revalidateUrl.toString(), {
+    method: 'POST',
+    cache: 'no-store',
+  });
+
+  if (!res.ok) {
+    console.error(`Failed to revalidate all (${res.status})`);
+    throw new Error(`Failed to revalidate all (${res.status})`);
+  }
+
+  return { ok: true, status: res.status };
 }
 
 const getVentasURL = () => {
