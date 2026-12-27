@@ -77,6 +77,35 @@ export interface MailerSendResult {
   error?: string;
 }
 
+export type MailerKeyEnvironment = 'production' | 'preview' | 'development';
+
+export interface MailerApiKeyRecord {
+  id: string;
+  name: string;
+  sourceApp: string;
+  keyPrefix: string;
+  allowedTemplates: string[];
+  allowedSenders: string[];
+  allowedEnvironments: string[];
+  createdBy: string;
+  createdAt: number; // ms epoch
+  expiresAt: number | null; // ms epoch
+  lastUsedAt: number | null; // ms epoch
+  revokedAt: number | null; // ms epoch
+}
+
+export interface CreateMailerApiKeyInput {
+  id: string;
+  keyPrefix: string;
+  keyHash: string;
+  name: string;
+  sourceApp: string;
+  allowedTemplates: string[];
+  allowedSenders: string[];
+  allowedEnvironments: MailerKeyEnvironment[];
+  expiresInDays?: number | null;
+}
+
 function parseErrorMessage(body: unknown, status: number): string {
   if (body && typeof body === 'object' && 'error' in body) {
     const err = (body as { error?: unknown }).error;
@@ -235,4 +264,75 @@ export async function sendTestEmail(
     throw new Error(parseErrorMessage(data, res.status));
   }
   return data;
+}
+
+export async function listMailerApiKeys(token: string): Promise<MailerApiKeyRecord[]> {
+  const res = await fetch(`${getAuthURL()}/api/admin/emails/keys`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  });
+  const data = (await res.json().catch(() => null)) as
+    | { keys?: MailerApiKeyRecord[]; error?: string }
+    | null;
+  if (!res.ok || !data || !Array.isArray(data.keys)) {
+    throw new Error(parseErrorMessage(data, res.status));
+  }
+  return data.keys;
+}
+
+export async function createMailerApiKey(
+  token: string,
+  input: CreateMailerApiKeyInput
+): Promise<{ record: MailerApiKeyRecord }> {
+  const body: Record<string, unknown> = {
+    id: input.id,
+    keyPrefix: input.keyPrefix,
+    keyHash: input.keyHash,
+    name: input.name,
+    sourceApp: input.sourceApp,
+    allowedTemplates: input.allowedTemplates,
+    allowedSenders: input.allowedSenders,
+    allowedEnvironments: input.allowedEnvironments,
+  };
+  if (input.expiresInDays != null) {
+    body.expiresInDays = input.expiresInDays;
+  }
+
+  const res = await fetch(`${getAuthURL()}/api/admin/emails/keys`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+    cache: 'no-store',
+  });
+  const data = (await res.json().catch(() => null)) as
+    | { record?: MailerApiKeyRecord; error?: string }
+    | null;
+  if (!res.ok || !data?.record) {
+    throw new Error(parseErrorMessage(data, res.status));
+  }
+  return { record: data.record };
+}
+
+export async function revokeMailerApiKey(
+  token: string,
+  id: string
+): Promise<{ revoked: true; id: string }> {
+  const res = await fetch(
+    `${getAuthURL()}/api/admin/emails/keys/${encodeURIComponent(id)}`,
+    {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    }
+  );
+  const data = (await res.json().catch(() => null)) as
+    | { revoked?: boolean; id?: string; error?: string }
+    | null;
+  if (!res.ok || !data) {
+    throw new Error(parseErrorMessage(data, res.status));
+  }
+  return { revoked: true, id: typeof data.id === 'string' ? data.id : id };
 }

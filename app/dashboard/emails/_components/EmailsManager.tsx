@@ -8,6 +8,7 @@ import type {
   EmailMetrics7d,
   EmailModeOverride,
   EmailTemplateInfo,
+  MailerApiKeyRecord,
 } from '@/lib/mailer';
 import {
   getEmailLogAction,
@@ -17,6 +18,7 @@ import {
   sendTestEmailAction,
   setEmailTemplateOverrideAction,
 } from '../actions';
+import TucoApiKeysTab from './TucoApiKeysTab';
 
 const STATUS_STYLES: Record<EmailLogStatus, string> = {
   sent: 'bg-green-100 text-green-800',
@@ -49,19 +51,24 @@ export default function EmailsManager({
   initialTotal,
   initialMetrics,
   initialTemplates,
+  initialSenders = {},
+  initialKeys = [],
   defaultAdminEmail,
 }: {
   initialItems: EmailLogSummary[];
   initialTotal: number;
   initialMetrics: EmailMetrics7d;
   initialTemplates: EmailTemplateInfo[];
+  initialSenders?: Record<string, string>;
+  initialKeys?: MailerApiKeyRecord[];
   defaultAdminEmail: string;
 }) {
-  const [tab, setTab] = useState<'logs' | 'templates'>('logs');
+  const [tab, setTab] = useState<'logs' | 'templates' | 'keys'>('logs');
   const [items, setItems] = useState<EmailLogSummary[]>(initialItems);
   const [total, setTotal] = useState(initialTotal);
   const [metrics, setMetrics] = useState<EmailMetrics7d>(initialMetrics);
   const [templates, setTemplates] = useState<EmailTemplateInfo[]>(initialTemplates);
+  const [senders, setSenders] = useState<Record<string, string>>(initialSenders);
 
   // Filters
   const [statusFilter, setStatusFilter] = useState('all');
@@ -118,7 +125,10 @@ export default function EmailsManager({
 
   const refreshTemplates = useCallback(async () => {
     const res = await listEmailTemplatesAction();
-    if (res.ok) setTemplates(res.data.templates);
+    if (res.ok) {
+      setTemplates(res.data.templates);
+      setSenders(res.data.senders);
+    }
   }, []);
 
   useEffect(() => {
@@ -234,6 +244,17 @@ export default function EmailsManager({
             }`}
           >
             Templates &amp; Pruebas
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('keys')}
+            className={`rounded-md px-3 py-1.5 text-sm font-medium ${
+              tab === 'keys'
+                ? 'bg-gray-900 text-white'
+                : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            API Keys (Tuco)
           </button>
         </div>
       </div>
@@ -455,6 +476,12 @@ export default function EmailsManager({
             </div>
           </div>
         </div>
+      ) : tab === 'keys' ? (
+        <TucoApiKeysTab
+          initialKeys={initialKeys}
+          templates={templates}
+          senders={senders}
+        />
       ) : (
         <div className="space-y-6">
           {/* Template overrides */}
