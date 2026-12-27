@@ -1,7 +1,12 @@
 import React from 'react';
 import { getAccessToken, requireAdmin } from '@gati/auth/nextjs';
 import { gatiAuthConfig } from '@/lib/auth';
-import { listEmailLogs, listEmailTemplates } from '@/lib/mailer';
+import {
+  listEmailLogs,
+  listEmailTemplates,
+  listMailerApiKeys,
+  type MailerApiKeyRecord,
+} from '@/lib/mailer';
 import EmailsManager from './_components/EmailsManager';
 
 export const dynamic = 'force-dynamic';
@@ -22,14 +27,21 @@ export default async function EmailsPage() {
     },
   } as Awaited<ReturnType<typeof listEmailLogs>>;
   let initialTemplates: Awaited<ReturnType<typeof listEmailTemplates>>['templates'] = [];
+  let initialSenders: Record<string, string> = {};
+  let initialKeys: MailerApiKeyRecord[] = [];
 
   if (token) {
-    const [logsRes, templatesRes] = await Promise.allSettled([
+    const [logsRes, templatesRes, keysRes] = await Promise.allSettled([
       listEmailLogs(token, { limit: 25, offset: 0 }),
       listEmailTemplates(token),
+      listMailerApiKeys(token),
     ]);
     if (logsRes.status === 'fulfilled') initialLogs = logsRes.value;
-    if (templatesRes.status === 'fulfilled') initialTemplates = templatesRes.value.templates;
+    if (templatesRes.status === 'fulfilled') {
+      initialTemplates = templatesRes.value.templates;
+      initialSenders = templatesRes.value.senders;
+    }
+    if (keysRes.status === 'fulfilled') initialKeys = keysRes.value;
   }
 
   return (
@@ -38,6 +50,8 @@ export default async function EmailsPage() {
       initialTotal={initialLogs.total}
       initialMetrics={initialLogs.metrics}
       initialTemplates={initialTemplates}
+      initialSenders={initialSenders}
+      initialKeys={initialKeys}
       defaultAdminEmail={session.user.email || ''}
     />
   );

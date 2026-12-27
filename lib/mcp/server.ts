@@ -25,13 +25,17 @@ import {
   type QmpPushTarget,
 } from '@/lib/qmp-push';
 import {
+  createMailerApiKey,
   getEmailLog,
   listEmailLogs,
   listEmailTemplates,
+  listMailerApiKeys,
   retryEmailLog,
+  revokeMailerApiKey,
   sendTestEmail,
   setEmailTemplateOverride,
   type EmailModeOverride,
+  type MailerKeyEnvironment,
 } from '@/lib/mailer';
 import { fetchImages, fetchToken } from '@/app/dashboard/images/api';
 
@@ -653,6 +657,124 @@ const TOOLS: McpToolDef[] = [
         to: String(args.to),
         mode: args.mode === 'send' ? 'send' : 'sink',
       }),
+  },
+  {
+    name: 'emails_keys_list',
+    description:
+      'List all scoped Tuco mailer API keys (metadata only; never returns hashes or raw secrets).',
+    inputSchema: { type: 'object', properties: {} },
+    handler: async (_args, token) => ({ keys: await listMailerApiKeys(token) }),
+  },
+  {
+    name: 'emails_keys_create',
+    description:
+      'Create an immutable, scoped Tuco mailer API key using a client-side SHA-256 hash. IMPORTANT: generate the secret locally, compute keyHash = SHA-256(secret) as 64 lowercase hex chars, and NEVER send the raw secret to the server.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: {
+          type: 'string',
+          description: '16 lowercase hex chars identifying the key.',
+        },
+        keyPrefix: {
+          type: 'string',
+          description: 'Display prefix, e.g. tuco_mk_<id>...',
+        },
+        keyHash: {
+          type: 'string',
+          description:
+            '64 lowercase hex chars: SHA-256 digest of the raw secret computed client-side. Never send the raw secret.',
+        },
+        name: { type: 'string', description: 'Human-readable key name.' },
+        sourceApp: { type: 'string', description: 'Lowercase app slug (e.g. gastos).' },
+        allowedTemplates: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Non-empty immutable list of allowed template IDs.',
+        },
+        allowedSenders: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Non-empty immutable list of allowed sender IDs.',
+        },
+        allowedEnvironments: {
+          type: 'array',
+          items: { type: 'string', enum: ['production', 'preview', 'development'] },
+          description: 'Non-empty immutable subset of production, preview, development.',
+        },
+        expiresInDays: {
+          type: 'number',
+          description: 'Optional expiration in days from creation.',
+        },
+      },
+      required: [
+        'id',
+        'keyPrefix',
+        'keyHash',
+        'name',
+        'sourceApp',
+        'allowedTemplates',
+        'allowedSenders',
+        'allowedEnvironments',
+      ],
+    },
+    handler: async (args, token) => {
+      const id = String(args.id ?? '').trim();
+      const keyHash = String(args.keyHash ?? '').trim();
+      if (!/^[a-f0-9]{16}$/.test(id)) {
+        throw new Error('id must be 16 lowercase hex characters');
+      }
+      if (!/^[a-f0-9]{64}$/.test(keyHash)) {
+        throw new Error('keyHash must be 64 lowercase hex characters (SHA-256 of secret)');
+      }
+      const allowedTemplates = Array.isArray(args.allowedTemplates)
+        ? args.allowedTemplates.map(String).filter(Boolean)
+        : [];
+      const allowedSenders = Array.isArray(args.allowedSenders)
+        ? args.allowedSenders.map(String).filter(Boolean)
+        : [];
+      const validEnvs: MailerKeyEnvironment[] = ['production', 'preview', 'development'];
+      const allowedEnvironments = Array.isArray(args.allowedEnvironments)
+        ? args.allowedEnvironments
+            .map(String)
+            .filter((e): e is MailerKeyEnvironment =>
+              validEnvs.includes(e as MailerKeyEnvironment)
+            )
+        : [];
+      if (allowedTemplates.length === 0) {
+        throw new Error('allowedTemplates must be a non-empty array');
+      }
+      if (allowedSenders.length === 0) {
+        throw new Error('allowedSenders must be a non-empty array');
+      }
+      if (allowedEnvironments.length === 0) {
+        throw new Error('allowedEnvironments must contain at least one valid environment');
+      }
+      return createMailerApiKey(token, {
+        id,
+        keyPrefix: String(args.keyPrefix ?? '').trim(),
+        keyHash,
+        name: String(args.name ?? '').trim(),
+        sourceApp: String(args.sourceApp ?? '').trim(),
+        allowedTemplates,
+        allowedSenders,
+        allowedEnvironments,
+        expiresInDays:
+          args.expiresInDays !== undefined && args.expiresInDays !== null
+            ? Number(args.expiresInDays)
+            : undefined,
+      });
+    },
+  },
+  {
+    name: 'emails_keys_revoke',
+    description: 'Revoke a scoped Tuco mailer API key by ID.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id'],
+    },
+    handler: async (args, token) => revokeMailerApiKey(token, String(args.id)),
   },
 
   // --- URL Shortener ---
