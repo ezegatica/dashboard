@@ -8,7 +8,10 @@ import CopyButton from './CopyButton';
 
 export default function UrlsTable({ items }: { items: ShortURL[] }) {
   async function getTargetUrl(name: string) {
-    const req = await fetch(`${getShortenerURL()}/${name}.json`);
+    const req = await fetch(`${getShortenerURL()}/${encodeURIComponent(name)}.json`, {
+      cache: 'no-store',
+    });
+    if (!req.ok) return '—';
     // if data is not json then its text
     if (req.headers.get('content-type')?.includes('application/json')) {
       const data = await req.json();
@@ -92,7 +95,7 @@ export default function UrlsTable({ items }: { items: ShortURL[] }) {
                     </td>
                     <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
                       <Link
-                        href={`${getShortenerURL()}/${item.name}`}
+                        href={`${getShortenerURL()}/${encodeURIComponent(item.name)}`}
                         className="group flex items-center space-x-2.5 text-sm font-medium text-indigo-600 hover:text-indigo-900"
                         target="_blank"
                         rel="noreferrer noopener"

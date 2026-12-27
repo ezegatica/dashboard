@@ -1,6 +1,6 @@
 import React from 'react';
 import UrlsTable from './_components/UrlTable';
-import { getAccessToken } from '@gati/auth/nextjs';
+import { requireAdmin } from '@gati/auth/nextjs';
 import { gatiAuthConfig } from '@/lib/auth';
 import { ShortURL, getShortenerURL } from '../../../lib/urls';
 
@@ -9,11 +9,11 @@ export const preferredRegion = 'home';
 export const dynamic = 'force-dynamic';
 
 export default async function UrlsPage() {
-  const token = await getAccessToken(gatiAuthConfig);
+  const session = await requireAdmin(gatiAuthConfig);
   const url = getShortenerURL();
   const items = await fetch(`${url}/api/url`, {
     headers: {
-      Authorization: `Bearer ${token || ''}`
+      Authorization: `Bearer ${session.accessToken}`
     },
     cache: 'no-store',
     next: {

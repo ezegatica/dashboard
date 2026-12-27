@@ -20,13 +20,16 @@ export default function UrlPopup({
     url: ''
   });
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const onChange = (e: any) => {
+    setError(null);
     setData({ ...data, [e.target.name]: e.target.value });
   };
 
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     setLoading(true);
+    setError(null);
     e.preventDefault();
     try {
       await createUrl(data);
@@ -37,8 +40,8 @@ export default function UrlPopup({
       // After create, refresh the page
       router.refresh();
       setOpen(false);
-    } catch (error) {
-      console.error(error);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo crear la URL');
     } finally {
       setLoading(false);
     }
@@ -96,6 +99,11 @@ export default function UrlPopup({
 
                       {/* Divider container */}
                       <div className="space-y-6 py-6 sm:space-y-0 sm:divide-y sm:divide-gray-200 sm:py-0">
+                        {error && (
+                          <div className="mx-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 sm:mx-6 sm:my-3">
+                            {error}
+                          </div>
+                        )}
                         {/* Item Slug */}
                         <div className="space-y-2 px-4 sm:grid sm:grid-cols-3 sm:gap-4 sm:space-y-0 sm:px-6 sm:py-5">
                           <div>

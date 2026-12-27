@@ -51,7 +51,7 @@ export async function getQmpEdgeConfigAdmin(): Promise<QmpConfigResponse> {
   const apiToken = process.env.VERCEL_API_TOKEN;
   if (apiToken) {
     const url = new URL(
-      `https://api.vercel.com/v1/edge-config/${QMP_EDGE_CONFIG_ID}/items`
+      `https://api.vercel.com/v1/edge-config/${encodeURIComponent(QMP_EDGE_CONFIG_ID)}/items`
     );
     url.searchParams.set('teamId', QMP_TEAM_ID);
 
@@ -167,7 +167,7 @@ export async function patchQmpEdgeConfig(
   }
 
   const url = new URL(
-    `https://api.vercel.com/v1/edge-config/${QMP_EDGE_CONFIG_ID}/items`
+    `https://api.vercel.com/v1/edge-config/${encodeURIComponent(QMP_EDGE_CONFIG_ID)}/items`
   );
   url.searchParams.set('teamId', QMP_TEAM_ID);
 
@@ -182,8 +182,7 @@ export async function patchQmpEdgeConfig(
   });
 
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Vercel Edge Config error (${res.status}): ${body}`);
+    throw new Error(`Vercel Edge Config error (${res.status})`);
   }
 
   const fresh = await getQmpEdgeConfigAdmin();

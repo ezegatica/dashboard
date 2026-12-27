@@ -2,52 +2,57 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import ModalWrapper from '@components/ModalWrapper';
-import { uploadImages } from '../api';
-import {useRouter} from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { uploadImagesAction } from '../actions';
 
-export default function AddImage({ token }: { token: string }) {
+export default function AddImage() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [files, setFiles] = useState<File[]>();
+  const [error, setError] = useState<string | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const router = useRouter();
 
   const onClick = () => {
+    setError(null);
     setOpen(true);
   };
 
   const onConfirm = async () => {
-    if (!files) return;
+    if (files.length === 0) return;
     setLoading(true);
-    uploadImages(token, files)
-    setLoading(false);
-    setOpen(false);
-    clearAllImages();
-    router.refresh();
+    setError(null);
+    try {
+      const formData = new FormData();
+      for (const file of files) {
+        formData.append('files', file);
+      }
+      const res = await uploadImagesAction(formData);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setOpen(false);
+      setFiles([]);
+      router.refresh();
+    } finally {
+      setLoading(false);
+    }
   };
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
+      setError(null);
       setFiles(Array.from(e.target.files));
     }
   };
 
   const onCancel = () => {
-    clearAllImages();
+    setFiles([]);
+    setError(null);
     setOpen(false);
   };
 
   const clearImage = (index: number) => {
-    if (!files) return;
-    // Remove the file at the given index
-    const updatedFiles = files.filter((_, i) => i !== index);
-    setFiles(updatedFiles);
-  };
-
-  const clearAllImages = () => {
-    if (!files || files.length === 0) {
-      return;
-    }
-    // Clear each image by its index
-    files.forEach((_, index) => clearImage(index));
+    setFiles(prev => prev.filter((_, i) => i !== index));
   };
   
   return (
@@ -69,6 +74,11 @@ export default function AddImage({ token }: { token: string }) {
         loading={loading}
       >
         <div>
+          {error && (
+            <div className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              {error}
+            </div>
+          )}
           {!files || files.length < 1 ? (
             <div className="flex items-center justify-center w-full">
               <label

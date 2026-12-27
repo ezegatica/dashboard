@@ -38,8 +38,45 @@ import {
   type MailerKeyEnvironment,
 } from '@/lib/mailer';
 import { fetchImages, fetchToken } from '@/app/dashboard/images/api';
+import { pickItemFields } from '@/lib/pages-auth';
+import { assertHttpUrl, assertSafeSlug, parsePositiveInt } from '@/lib/security';
 
 const MCP_PROTOCOL_VERSION = '2025-03-26';
+
+function validateAppUrls(args: Record<string, unknown>): void {
+  if (typeof args.redirectUrl === 'string' && args.redirectUrl.trim()) {
+    assertHttpUrl(args.redirectUrl, 'redirectUrl');
+  }
+  if (typeof args.appUrl === 'string' && args.appUrl.trim()) {
+    assertHttpUrl(args.appUrl, 'appUrl');
+  }
+  if (typeof args.logoUrl === 'string' && args.logoUrl.trim()) {
+    assertHttpUrl(args.logoUrl, 'logoUrl');
+  }
+  if (Array.isArray(args.allowedRedirectUrls)) {
+    for (const entry of args.allowedRedirectUrls) {
+      if (typeof entry === 'string' && entry.trim()) {
+        assertHttpUrl(entry, 'allowedRedirectUrls');
+      }
+    }
+  }
+  if (Array.isArray(args.environments)) {
+    for (const env of args.environments) {
+      if (env && typeof env === 'object') {
+        const rec = env as Record<string, unknown>;
+        if (typeof rec.redirectUrl === 'string' && rec.redirectUrl.trim()) {
+          assertHttpUrl(rec.redirectUrl, 'environment.redirectUrl');
+        }
+        if (typeof rec.appUrl === 'string' && rec.appUrl.trim()) {
+          assertHttpUrl(rec.appUrl, 'environment.appUrl');
+        }
+        if (typeof rec.loginUrl === 'string' && rec.loginUrl.trim()) {
+          assertHttpUrl(rec.loginUrl, 'environment.loginUrl');
+        }
+      }
+    }
+  }
+}
 
 interface McpToolDef {
   name: string;
@@ -62,13 +99,18 @@ function getVentasURL(): string {
 
 async function revalidateVentas(path?: string) {
   const secret = await get('secret');
+  const secretValue = typeof secret === 'string' ? secret.trim() : '';
+  if (!secretValue) {
+    return { ok: false, status: 0 };
+  }
   const url = getVentasURL();
   const target = new URL(`${url}/api/revalidate`);
-  target.searchParams.set('secret', secret?.toString() || '');
+  target.searchParams.set('secret', secretValue);
   if (path) {
-    target.searchParams.set('path', `/p/${path}`);
+    const safeSlug = assertSafeSlug(path, 'slug');
+    target.searchParams.set('path', `/p/${safeSlug}`);
   }
-  const res = await fetch(target.toString(), { method: 'POST' });
+  const res = await fetch(target.toString(), { method: 'POST', cache: 'no-store' });
   return { ok: res.ok, status: res.status };
 }
 
@@ -113,8 +155,10 @@ export async function authenticateMcpAdmin(
   if (!meRes.ok) {
     return { status: 401, error: 'Session revoked or expired' };
   }
-  const liveUser = (await meRes.json()) as GatiUser & { isDisabled?: boolean };
-  if (liveUser.isDisabled || liveUser.role !== 'admin') {
+  const liveUser = (await meRes.json().catch(() => null)) as
+    | (GatiUser & { isDisabled?: boolean })
+    | null;
+  if (!liveUser || liveUser.isDisabled || liveUser.role !== 'admin') {
     return { status: 403, error: 'Admin access required' };
   }
 
@@ -162,11 +206,13 @@ const TOOLS: McpToolDef[] = [
       },
       required: ['id', 'title', 'redirectUrl'],
     },
-    handler: async (args, token) =>
-      createGatiAdminClient().createApp(
+    handler: async (args, token) => {
+      validateAppUrls(args);
+      return createGatiAdminClient().createApp(
         token,
         args as unknown as Parameters<ReturnType<typeof createGatiAdminClient>['createApp']>[1]
-      ),
+      );
+    },
   },
   {
     name: 'apps_update',
@@ -190,6 +236,7 @@ const TOOLS: McpToolDef[] = [
     },
     handler: async (args, token) => {
       const { appId, ...rest } = args;
+      validateAppUrls(rest);
       return createGatiAdminClient().updateApp(token, String(appId), rest);
     },
   },
@@ -457,7 +504,7 @@ const TOOLS: McpToolDef[] = [
     name: 'ventas_list',
     description: 'List all items in the Ventas store.',
     inputSchema: { type: 'object', properties: {} },
-    handler: async () => prisma.item.findMany({ orderBy: { id: 'desc' } }),
+    handler: async () => prisma.item.findMany({ orderBy: { id: 'desc' }, take: 500 }),
   },
   {
     name: 'ventas_get',
@@ -467,7 +514,11 @@ const TOOLS: McpToolDef[] = [
       properties: { id: { type: 'number' } },
       required: ['id'],
     },
-    handler: async (args) => prisma.item.findUnique({ where: { id: Number(args.id) } }),
+    handler: async (args) => {
+      const id = parsePositiveInt(args.id);
+      if (id === null) throw new Error('id must be a positive integer');
+      return prisma.item.findUnique({ where: { id } });
+    },
   },
   {
     name: 'ventas_create',
@@ -486,15 +537,23 @@ const TOOLS: McpToolDef[] = [
       required: ['slug', 'nombre', 'descripcion', 'short_descripcion', 'precio'],
     },
     handler: async (args) => {
+      const data = pickItemFields(
+        { ...args, imagen: args.imagen ?? [] },
+        false
+      ) as {
+        slug: string;
+        nombre: string;
+        descripcion: string;
+        short_descripcion: string;
+        precio: number;
+        vendido?: boolean;
+        imagen?: string[];
+      };
       const item = await prisma.item.create({
         data: {
-          slug: String(args.slug),
-          nombre: String(args.nombre),
-          descripcion: String(args.descripcion),
-          short_descripcion: String(args.short_descripcion),
-          precio: Number(args.precio),
-          vendido: Boolean(args.vendido ?? false),
-          imagen: Array.isArray(args.imagen) ? args.imagen.map(String) : [],
+          ...data,
+          vendido: data.vendido ?? false,
+          imagen: data.imagen ?? [],
         },
       });
       await revalidateVentas(item.slug).catch(() => undefined);
@@ -519,17 +578,12 @@ const TOOLS: McpToolDef[] = [
       required: ['id'],
     },
     handler: async (args) => {
-      const data: Record<string, unknown> = {};
-      if (args.slug !== undefined) data.slug = String(args.slug);
-      if (args.nombre !== undefined) data.nombre = String(args.nombre);
-      if (args.descripcion !== undefined) data.descripcion = String(args.descripcion);
-      if (args.short_descripcion !== undefined) data.short_descripcion = String(args.short_descripcion);
-      if (args.precio !== undefined) data.precio = Number(args.precio);
-      if (args.vendido !== undefined) data.vendido = Boolean(args.vendido);
-      if (Array.isArray(args.imagen)) data.imagen = args.imagen.map(String);
+      const id = parsePositiveInt(args.id);
+      if (id === null) throw new Error('id must be a positive integer');
+      const data = pickItemFields(args, true);
 
       const item = await prisma.item.update({
-        where: { id: Number(args.id) },
+        where: { id },
         data,
       });
       await revalidateVentas(item.slug).catch(() => undefined);
@@ -545,7 +599,9 @@ const TOOLS: McpToolDef[] = [
       required: ['id'],
     },
     handler: async (args) => {
-      const item = await prisma.item.delete({ where: { id: Number(args.id) } });
+      const id = parsePositiveInt(args.id);
+      if (id === null) throw new Error('id must be a positive integer');
+      const item = await prisma.item.delete({ where: { id } });
       await revalidateVentas(item.slug).catch(() => undefined);
       return item;
     },
@@ -576,8 +632,14 @@ const TOOLS: McpToolDef[] = [
     },
     handler: async (args, token) =>
       listEmailLogs(token, {
-        limit: args.limit !== undefined ? Number(args.limit) : undefined,
-        offset: args.offset !== undefined ? Number(args.offset) : undefined,
+        limit:
+          args.limit !== undefined
+            ? (parsePositiveInt(args.limit, { max: 100 }) ?? 25)
+            : undefined,
+        offset:
+          args.offset !== undefined && Number.isFinite(Number(args.offset))
+            ? Math.max(0, Math.floor(Number(args.offset)))
+            : undefined,
         status: typeof args.status === 'string' ? args.status : undefined,
         sourceApp: typeof args.sourceApp === 'string' ? args.sourceApp : undefined,
         templateId: typeof args.templateId === 'string' ? args.templateId : undefined,
@@ -803,13 +865,16 @@ const TOOLS: McpToolDef[] = [
       required: ['slug', 'url'],
     },
     handler: async (args, token) => {
+      const slug = assertSafeSlug(args.slug, 'slug');
+      const url = assertHttpUrl(args.url, 'url');
       const res = await fetch(`${getShortenerURL()}/api/url`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ slug: String(args.slug), url: String(args.url) }),
+        body: JSON.stringify({ slug, url }),
+        cache: 'no-store',
       });
       if (!res.ok) throw new Error(`Failed to create URL (${res.status})`);
       return res.json().catch(() => ({ ok: true }));
@@ -824,9 +889,11 @@ const TOOLS: McpToolDef[] = [
       required: ['slug'],
     },
     handler: async (args, token) => {
-      const res = await fetch(`${getShortenerURL()}/api/url/${encodeURIComponent(String(args.slug))}`, {
+      const slug = assertSafeSlug(args.slug, 'slug');
+      const res = await fetch(`${getShortenerURL()}/api/url/${encodeURIComponent(slug)}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
       });
       if (!res.ok) throw new Error(`Failed to delete URL (${res.status})`);
       return res.json().catch(() => ({ deleted: true }));
@@ -896,7 +963,7 @@ const TOOLS: McpToolDef[] = [
     },
     handler: async (args) => {
       const logType = args.type === 'errors' ? 'errors' : 'output';
-      const page = Number(args.page || 1);
+      const page = parsePositiveInt(args.page, { max: 10000 }) ?? 1;
       const res = await fetch(`https://api-bot.eze.net.ar/${logType}?page=${page}`, {
         cache: 'no-store',
       });

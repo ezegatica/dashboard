@@ -25,8 +25,8 @@ export default function ItemsTable({ items }: { items: Item[] }) {
         body: JSON.stringify({ vendido: !item.vendido })
       });
       router.refresh();
-    } catch (error) {
-      console.log(error);
+    } catch {
+      // Handled silently; table refresh keeps server state accurate
     } finally {
       setLoading(false);
     }
@@ -109,10 +109,10 @@ export default function ItemsTable({ items }: { items: Item[] }) {
                       <Link
                         href={`https://${
                           process.env.NODE_ENV === 'development' ? 'ventas.preview.ezegatica.com' : 'ventas.ezegatica.com' 
-                        }/p/${item.slug}`}
+                        }/p/${encodeURIComponent(item.slug)}`}
                         className="group flex items-center space-x-2.5 text-sm font-medium text-indigo-600 hover:text-indigo-900"
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                       >
                         <LinkIcon
                           className="h-5 w-5 text-indigo-500 group-hover:text-indigo-900"

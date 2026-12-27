@@ -1,4 +1,7 @@
 import TableWrapper from '../_components/TableWrapper';
+import { requireAdmin } from '@gati/auth/nextjs';
+import { gatiAuthConfig } from '@/lib/auth';
+import { parsePositiveInt } from '@/lib/security';
 import { LogsRequest } from '../../../types';
 
 export default async function LogsErrorsPage(
@@ -6,13 +9,21 @@ export default async function LogsErrorsPage(
     searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
   }
 ) {
+  await requireAdmin(gatiAuthConfig);
   const searchParams = await props.searchParams;
-  const logs: LogsRequest = await fetch(
-    `https://api-bot.eze.net.ar/errors?page=${searchParams?.page || 1}`,
+  const pageRaw = Array.isArray(searchParams?.page) ? searchParams.page[0] : searchParams?.page;
+  const page = parsePositiveInt(pageRaw, { max: 10000 }) ?? 1;
+
+  const res = await fetch(
+    `https://api-bot.eze.net.ar/errors?page=${page}`,
     {
       cache: 'no-store'
     }
-  ).then(res => res.json());
+  );
+  if (!res.ok) {
+    throw new Error(`No se pudieron cargar los logs (${res.status})`);
+  }
+  const logs: LogsRequest = await res.json();
 
   return (
     <div className="px-4 sm:px-6 lg:px-8">

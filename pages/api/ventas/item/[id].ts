@@ -2,6 +2,7 @@ import { NextApiRequest, NextApiResponse } from 'next';
 import prisma from '@lib/prisma';
 import { pickItemFields, requireAdminPagesApi } from '../../../../lib/pages-auth';
 import { revalidatePath } from '../../../../lib/cache';
+import { parsePositiveInt } from '../../../../lib/security';
 
 export default async function handler(
   req: NextApiRequest,
@@ -17,8 +18,10 @@ export default async function handler(
   }
 
   const idString = Array.isArray(query.id) ? query.id.join('') : query.id;
-
-  const id = parseInt(idString, 10);
+  const id = parsePositiveInt(idString);
+  if (id === null) {
+    return res.status(400).json({ error: 'Invalid numeric ID' });
+  }
 
   if (req.method === 'GET') {
     const item = await prisma.item.findUnique({
@@ -32,14 +35,21 @@ export default async function handler(
     return res.status(200).json(item);
   }
   if (req.method === 'PUT' || req.method === 'PATCH') {
-    const data = pickItemFields((req.body || {}) as Record<string, unknown>, true);
+    let data: Record<string, unknown>;
+    try {
+      data = pickItemFields((req.body || {}) as Record<string, unknown>, true);
+    } catch (err) {
+      return res.status(400).json({
+        error: err instanceof Error ? err.message : 'Invalid item payload',
+      });
+    }
     const item = await prisma.item.update({
       where: {
         id
       },
       data
     });
-    await revalidatePath(item.slug);
+    await revalidatePath(item.slug).catch(() => undefined);
     return res.status(200).json(item);
   }
   if (req.method === 'DELETE') {
@@ -48,7 +58,7 @@ export default async function handler(
         id
       }
     });
-    await revalidatePath(item.slug);
+    await revalidatePath(item.slug).catch(() => undefined);
     return res.status(200).json(item);
   }
 
